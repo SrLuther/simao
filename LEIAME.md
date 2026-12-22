@@ -19,6 +19,9 @@ Nunca mande a chave por conversa ou e-mail.
 - A previsão do tempo usa o seu endereço IP (ipwho.is) para estimar a cidade, a não ser que você digite uma.
 - Chaves e memória ficam em `%APPDATA%\Simao`, sem criptografia.
 
+## Arquivos
+Diga "abra a pasta Downloads". Se o [RustyFiles](https://github.com/gelenmedya/rustyfiles) estiver instalado, abre nele. Dá para instalá-lo em Configurações; o instalador dele ainda não é assinado.
+
 ## Voz
 Botão **Falar** ou Ctrl+Alt+S. O chamado "Simão" se liga nas configurações.
 

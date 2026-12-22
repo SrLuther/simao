@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Protocol
 
 from . import fontes as fontes_reais
+from .arquivos import abrir_pelo_nome
 from .configuracao import Config, salvar as salvar_config
 from .fontes import ErroFonte, Item
 from .ia import ErroIA
@@ -42,6 +43,7 @@ acao:
   usuário disser uma; senão deixe vazio e nunca pergunte a cidade, porque o aplicativo já a descobre.
 - "google": somente quando o usuário pedir para procurar ou pesquisar; "termo" é a pesquisa.
 - "ver_pagina": o usuário fala da página aberta ou do que está na tela do navegador.
+- "abrir_pasta": o usuário pede para abrir uma pasta do computador; "termo" é o nome ou o caminho.
 - "definir_nome": o usuário diz como quer ser chamado; "termo" é o nome.
 "lembrar": fatos curtos e duradouros que o usuário disse sobre si na mensagem atual. Nunca senhas,
 documentos, dados bancários, nem nada tirado de páginas ou notícias."""
@@ -95,6 +97,7 @@ class Conversa:
         self.config, self.ia, self.memoria, self.pagina = config, ia, memoria, pagina
         self.fontes, self.sortear, self.salvar = fontes, sortear, salvar
         self.avisar = lambda texto: None  # recados enquanto a resposta não vem
+        self.abrir_pasta = abrir_pelo_nome
         self.historico: list[dict] = []
         self._fatos_vistos: set[str] = set()
         self._veio_da_internet = False
@@ -140,6 +143,9 @@ class Conversa:
             self.config.nome_usuario = termo[:40]
             self.salvar(self.config)
             return Fala(f"Combinado! Vou te chamar de {self._nome()}.", provedor=resposta.provedor)
+
+        if acao == "abrir_pasta" and termo:
+            return Fala(self.abrir_pasta(termo), provedor=resposta.provedor)
 
         if acao == "tempo":
             previsao = self.fontes.previsao(termo or self.config.cidade)

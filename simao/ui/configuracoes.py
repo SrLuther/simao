@@ -1,13 +1,20 @@
 """Janela de configurações: nome, chaves, opções e memória."""
-from PySide6.QtCore import Qt
+import os
+import tempfile
+import threading
+
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
                                QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout)
 
+from .. import arquivos
 from ..configuracao import Config, salvar
 
 
 class DialogoConfiguracoes(QDialog):
+    baixou = Signal(object)
+
     def __init__(self, config: Config, memoria, parent=None, gravar=salvar, vozes=(), atalho=None):
         super().__init__(parent)
         self.config, self.memoria, self._gravar = config, memoria, gravar
@@ -38,6 +45,12 @@ class DialogoConfiguracoes(QDialog):
         self.lembrar = QCheckBox("Deixar o Simão aprender sobre mim (memória)")
         self.lembrar.setChecked(config.memoria_ligada)
 
+        self.estado_arquivos = QLabel()
+        self.estado_arquivos.setWordWrap(True)
+        self.instalar = QPushButton("Instalar RustyFiles")
+        self.instalar.clicked.connect(self._instalar)
+        self.baixou.connect(self._baixou)
+
         aviso = QLabel("No plano gratuito do Gemini, o Google pode usar o que for enviado para "
                        "melhorar produtos, e revisores humanos podem ler. Não diga nada sigiloso.")
         aviso.setWordWrap(True)
@@ -55,6 +68,10 @@ class DialogoConfiguracoes(QDialog):
             botao_atalho = QPushButton("Criar atalho na área de trabalho")
             botao_atalho.clicked.connect(atalho)
             formulario.addRow("", botao_atalho)
+
+        formulario.addRow("Gerenciador de arquivos", self.estado_arquivos)
+        formulario.addRow("", self.instalar)
+        self._ver_arquivos()
 
         self.fatos = QListWidget()
         botoes_memoria = QHBoxLayout()
@@ -79,6 +96,40 @@ class DialogoConfiguracoes(QDialog):
         self.corpo.addLayout(botoes_memoria)
         self.corpo.addWidget(caixa)
         self._listar()
+
+    def _ver_arquivos(self):
+        achado = arquivos.localizar()
+        self.estado_arquivos.setText("RustyFiles instalado: o Simão abre as pastas nele. Tudo certo!"
+                                     if achado else "RustyFiles não instalado. As pastas abrem no Explorador.")
+        self.instalar.setVisible(not achado)
+
+    def _instalar(self):
+        resposta = QMessageBox.warning(self, "Instalar o RustyFiles", arquivos.AVISO,
+                                       QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if resposta != QMessageBox.Yes:
+            return
+        self.instalar.setEnabled(False)
+        self.estado_arquivos.setText("Baixando do endereço oficial...")
+
+        def tarefa():
+            try:
+                resultado = arquivos.baixar_instalador(tempfile.mkdtemp(prefix="simao-"))
+            except arquivos.ErroArquivos as erro:
+                resultado = erro
+            self.baixou.emit(resultado)
+
+        threading.Thread(target=tarefa, daemon=True).start()
+
+    def _baixou(self, resultado):
+        self.instalar.setEnabled(True)
+        if isinstance(resultado, Exception):
+            self.estado_arquivos.setText(str(resultado))
+            return
+        try:
+            os.startfile(resultado)
+            self.estado_arquivos.setText("Instalador aberto. Quando terminar, abra as configurações de novo.")
+        except OSError:
+            self.estado_arquivos.setText("O Windows bloqueou o instalador.")
 
     @staticmethod
     def _campo_chave(valor):
