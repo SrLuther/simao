@@ -129,6 +129,7 @@ class JanelaPrincipal(QMainWindow):
         self.criar_atalho = None
         self.respondeu.connect(self._mostrar_fala)
         self.ocupado = False
+        self._pendente = ""
         timer = QTimer(self)
         timer.timeout.connect(self._tique)
         timer.start(1000)
@@ -149,8 +150,12 @@ class JanelaPrincipal(QMainWindow):
         self.botao_falar.clicked.connect(controle.apertar_botao)
         self.linha.addWidget(self.botao_falar)
         controle.pedido.connect(self.enviar)
-        controle.estado.connect(self.estado.setText)
+        controle.estado.connect(self._mostrar_estado)
         controle.erro.connect(self._avisar)
+
+    def _mostrar_estado(self, texto: str):
+        if not (self.ocupado and texto == "pronto"):
+            self.estado.setText(texto)
 
     def _avisar(self, texto: str):
         self.estado.setText("pronto")
@@ -200,6 +205,7 @@ class JanelaPrincipal(QMainWindow):
 
     def enviar(self, texto: str):
         if self.ocupado:
+            self._pendente = texto  # falado enquanto ele pensava
             return
         self.ocupado = True
         self.botao_enviar.setEnabled(False)
@@ -217,6 +223,9 @@ class JanelaPrincipal(QMainWindow):
         self.estado.setText("pronto")
         self.botao_enviar.setEnabled(True)
         self.ocupado = False
+        if self._pendente:
+            texto, self._pendente = self._pendente, ""
+            self.enviar(texto)
 
     def abrir_configuracoes(self):
         vozes = self.voz.saida.nomes() if self.voz else ()

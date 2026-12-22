@@ -11,15 +11,15 @@ PROVEDORES = {
     "nvidia": {
         "nome": "Nvidia",
         "url": "https://integrate.api.nvidia.com/v1/chat/completions",
-        # A conferir com uma chave real; podem ser trocados em config.json ("modelos").
-        "texto": "qwen/qwen4-35b-a3b",
+        # Testados com chave real em 22/12/2026; podem ser trocados em config.json ("modelos").
+        "texto": "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "visao": "nvidia/nemotron-3.5-super-vl-120b-a12b",
     },
     "gemini": {
         "nome": "Gemini",
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        "texto": "gemini-flash-latest",
-        "visao": "gemini-flash-latest",
+        "texto": "gemini-flash-lite-latest",
+        "visao": "gemini-flash-lite-latest",
     },
 }
 
@@ -68,7 +68,7 @@ class ClienteIA:
             chave = getattr(self.config, f"chave_{provedor}").strip()
             try:
                 r = self._postar(dados["url"], headers={"Authorization": f"Bearer {chave}"},
-                                 json={"model": modelo, "messages": mensagens}, timeout=60)
+                                 json={"model": modelo, "messages": mensagens}, timeout=45)
                 if r.status_code != 200:
                     falhas.append(f"{dados['nome']}: {_motivo(r.status_code)}")
                     continue
@@ -80,6 +80,9 @@ class ClienteIA:
                 falhas.append(f"{dados['nome']}: resposta inesperada")
                 continue
             texto = re.sub(r"<think>.*?</think>", "", texto, flags=re.DOTALL).strip()
+            if not texto:
+                falhas.append(f"{dados['nome']}: resposta vazia")
+                continue
             return Resposta(texto, provedor)
         raise ErroIA("Não consegui falar com a inteligência artificial. " + "; ".join(falhas) + ".")
 

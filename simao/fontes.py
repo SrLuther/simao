@@ -1,4 +1,5 @@
 """Notícias (RSS) e Wikipédia."""
+import calendar
 import html
 import json
 import re
@@ -50,7 +51,7 @@ def _ler_feed(conteudo: bytes) -> list[Item]:
     for e in feedparser.parse(conteudo).entries:
         data = e.get("published_parsed")
         itens.append(Item(_limpar(e.get("title", "")), e.get("link", ""),
-                          time.strftime("%d/%m/%Y", data) if data else "",
+                          time.strftime("%d/%m/%Y", time.localtime(calendar.timegm(data))) if data else "",
                           _limpar(e.get("summary", ""))))
     return [i for i in itens if i.titulo and i.link.startswith(("http://", "https://"))]
 

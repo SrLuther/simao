@@ -1,10 +1,16 @@
 """A conversa em balões."""
 import html
+import re
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from ..fontes import Item
+
+
+def quebrar_longas(texto: str) -> str:
+    """Permite quebrar endereços e palavras enormes, para o balão caber na tela."""
+    return re.sub(r"\S{30}(?=\S)", "\\g<0>\u200b", texto)
 
 
 class Historico(QScrollArea):
@@ -27,11 +33,11 @@ class Historico(QScrollArea):
         return "\n".join(self._linhas)
 
     def acrescentar(self, quem: str, texto: str, links: list[Item] = (), do_usuario=False):
-        corpo = html.escape(texto).replace("\n", "<br>")
+        corpo = html.escape(quebrar_longas(texto)).replace("\n", "<br>")
         for item in links:
             endereco = QUrl(item.link).toString(QUrl.FullyEncoded)
             corpo += (f'<br>• <a style="color:{self.cor_link}" href="{html.escape(endereco)}">'
-                      f"{html.escape(item.titulo)}</a> {item.data}")
+                      f"{html.escape(quebrar_longas(item.titulo))}</a> {item.data}")
         balao = QLabel(corpo)
         balao.setTextFormat(Qt.RichText)
         balao.setWordWrap(True)

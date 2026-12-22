@@ -89,6 +89,10 @@ class Escuta(QObject):
         self._no_botao = False
         threading.Thread(target=self._rodar, daemon=True).start()
 
+    @property
+    def ouvindo_botao(self) -> bool:
+        return self._no_botao or not self._pedidos.empty()
+
     def escutar(self):
         with self._trava:
             self._pedidos.put("botao")

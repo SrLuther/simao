@@ -20,6 +20,8 @@ class ControleVoz(QObject):
         self.escuta.escutar()
 
     def falar(self, texto: str):
+        if getattr(self.escuta, "ouvindo_botao", False):
+            return  # a pessoa está falando; a resposta fica só na tela
         self.escuta.pausar(True)
         self.saida.falar(texto)
         if not getattr(self.saida, "disponivel", True):

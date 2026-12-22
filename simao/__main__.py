@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, QTimer
+from PySide6.QtCore import QLibraryInfo, QStandardPaths, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication
 
 from . import tempo, windows
@@ -21,8 +21,21 @@ def criar_atalho():
     windows.criar_atalho(sys.executable, Path(area))
 
 
+def tentar(acao, o_que: str, avisar) -> bool:
+    """Falha do Windows (pasta protegida, política) vira aviso, não impede de abrir."""
+    try:
+        acao()
+        return True
+    except OSError:
+        avisar(f"O Windows não deixou configurar {o_que}. O resto funciona normalmente.")
+        return False
+
+
 def main():
     app = QApplication(sys.argv)
+    tradutor = QTranslator(app)  # botões e menus do Qt em português do Brasil
+    if tradutor.load("qtbase_pt_BR", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(tradutor)
     config = carregar()
     memoria = Memoria(pasta_dados())
     janela = JanelaPrincipal(None, config, memoria)
@@ -41,7 +54,8 @@ def main():
         saida.usar(config.voz)
         controle.escuta.ligar_chamado(config.chamado_ligado)
         if instalado:
-            windows.iniciar_com_windows(config.iniciar_com_windows, sys.executable)
+            tentar(lambda: windows.iniciar_com_windows(config.iniciar_com_windows, sys.executable),
+                   "o início automático", janela._avisar)
 
     janela.configurou.connect(aplicar_opcoes)
 
@@ -55,9 +69,11 @@ def main():
     atualizar_tempo()
     aplicar_opcoes()
     if instalado:
-        janela.criar_atalho = criar_atalho
-        if not config.atalho_criado:
-            criar_atalho()
+        def atalho():
+            return tentar(criar_atalho, "o atalho", janela._avisar)
+
+        janela.criar_atalho = lambda: atalho() and janela._avisar("Atalho criado na área de trabalho!")
+        if not config.atalho_criado and atalho():
             config.atalho_criado = True
             salvar(config)
     janela.show()
