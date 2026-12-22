@@ -35,6 +35,8 @@ Descontraído, animado e bem-humorado, sempre em português do Brasil. Em notíc
 
 - **Previsão do tempo do dia** (acrescentada em 22/12/2026): aparece no painel e pode ser perguntada. A cidade é estimada pela internet (o endereço IP vai para o serviço ipwho.is) ou digitada nas configurações. Dados do Open-Meteo, sem chave.
 
+- **Dois cérebros** (acrescentado em 22/12/2026): um modelo rápido conversa; nas perguntas pesadas ele avisa que vai pensar e passa para um modelo mais forte. Se o forte falhar, o rápido responde.
+
 ## Fora desta fase
 Para fases seguintes: tarefas no computador, sempre com confirmação, e outras integrações. Também ficam fora: guardar o histórico completo das conversas entre sessões (a memória guarda só o que for aprendido sobre você) e instalador.
 

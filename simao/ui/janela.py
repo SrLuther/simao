@@ -31,6 +31,7 @@ class JanelaPrincipal(QMainWindow):
     respondeu = Signal(object)
     abrir_link = Signal(str)
     configurou = Signal()
+    recado = Signal(str)
     chegou_previsao = Signal(object)
 
     def __init__(self, conversa, config, memoria):
@@ -128,6 +129,7 @@ class JanelaPrincipal(QMainWindow):
         self.voz = None
         self.criar_atalho = None
         self.respondeu.connect(self._mostrar_fala)
+        self.recado.connect(self._mostrar_recado)
         self.ocupado = False
         self._pendente = ""
         timer = QTimer(self)
@@ -213,6 +215,11 @@ class JanelaPrincipal(QMainWindow):
         self.historico.acrescentar(self.config.nome_usuario or "Você", texto, do_usuario=True)
         threading.Thread(target=lambda: self.respondeu.emit(self.conversa.responder(texto)),
                          daemon=True).start()
+
+    def _mostrar_recado(self, texto: str):
+        self.historico.acrescentar("Simão", texto)
+        if self.voz:
+            self.voz.falar(texto)
 
     def _mostrar_fala(self, fala: Fala):
         self.historico.acrescentar("Simão", fala.texto, fala.links)

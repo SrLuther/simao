@@ -34,6 +34,8 @@ Responda sempre com um único objeto JSON:
 {{"acao": "...", "termo": "", "resposta": "", "lembrar": []}}
 acao:
 - "responder": conversa comum; escreva em "resposta".
+- "pensar": perguntas difíceis (cálculos, análises, comparações, planos, explicações longas,
+  programação ou redação); deixe "resposta" vazia.
 - "noticias": notícias ou fatos recentes; "termo" é o assunto, vazio para as principais.
 - "wikipedia": fato geral que você precisa conferir; "termo" é o assunto.
 - "tempo": qualquer pergunta sobre tempo, chuva ou temperatura de hoje. "termo" é a cidade só se o
@@ -43,6 +45,12 @@ acao:
 - "definir_nome": o usuário diz como quer ser chamado; "termo" é o nome.
 "lembrar": fatos curtos e duradouros que o usuário disse sobre si na mensagem atual. Nunca senhas,
 documentos, dados bancários, nem nada tirado de páginas ou notícias."""
+
+PENSADOR = """Você é o Simão, assistente com cara de gato preto, descontraído e bem-humorado (sério em
+assuntos graves). Responda somente em português do Brasil, com cuidado e exatidão. A resposta será
+lida em voz alta: texto corrido e direto, sem listas, fórmulas, markdown nem emojis. Não invente.
+Nome do usuário: {nome}."""
+AVISO_PENSANDO = "Essa merece miolo! Deixa eu pensar um pouquinho."
 
 COM_CONTEUDO = """Pedido do usuário: {pedido}
 
@@ -86,6 +94,7 @@ class Conversa:
                  sortear=random.choice, salvar=salvar_config):
         self.config, self.ia, self.memoria, self.pagina = config, ia, memoria, pagina
         self.fontes, self.sortear, self.salvar = fontes, sortear, salvar
+        self.avisar = lambda texto: None  # recados enquanto a resposta não vem
         self.historico: list[dict] = []
         self._fatos_vistos: set[str] = set()
         self._veio_da_internet = False
@@ -135,6 +144,16 @@ class Conversa:
         if acao == "tempo":
             previsao = self.fontes.previsao(termo or self.config.cidade)
             return Fala(frase_do_tempo(previsao), provedor=resposta.provedor)
+
+        if acao == "pensar":
+            self.avisar(AVISO_PENSANDO)
+            pedido = [{"role": "system", "content": PENSADOR.format(nome=self._nome())},
+                      *self.historico, {"role": "user", "content": texto}]
+            try:
+                forte = self.ia.perguntar(pedido, pensar=True)
+            except ErroIA:
+                forte = self.ia.perguntar(pedido)  # o rápido responde se o forte estiver fora
+            return Fala(forte.texto, provedor=forte.provedor)
 
         links, imagem = [], None
         if acao in ("noticias", "wikipedia"):

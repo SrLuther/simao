@@ -14,7 +14,8 @@ from tests.test_janela import ConversaFalsa, esperar
 
 
 def test_modelos_padrao_que_respondem():
-    assert PROVEDORES["nvidia"]["texto"] == "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    assert PROVEDORES["nvidia"]["texto"] == "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+    assert PROVEDORES["nvidia"]["visao"] == "nvidia/nemotron-3.5-super-vl-120b-a12b"
     assert PROVEDORES["gemini"]["texto"] == "gemini-flash-lite-latest"
 
 

@@ -43,6 +43,7 @@ def main():
     janela.por_navegador(navegador)
     ponte = PonteNavegador(navegador, mostrar=janela.mostrar_navegador)
     janela.conversa = Conversa(config, ClienteIA(config), memoria, ponte)
+    janela.conversa.avisar = janela.recado.emit
     saida = VozSaida(config.voz)
     controle = ControleVoz(saida, Escuta())
     janela.por_voz(controle)

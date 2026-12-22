@@ -12,13 +12,15 @@ PROVEDORES = {
         "nome": "Nvidia",
         "url": "https://integrate.api.nvidia.com/v1/chat/completions",
         # Testados com chave real em 22/12/2026; podem ser trocados em config.json ("modelos").
-        "texto": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "texto": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",  # rápido, conversa
+        "pensador": "nvidia/nemotron-3-ultra-550b-a55b",  # perguntas pesadas
         "visao": "nvidia/nemotron-3.5-super-vl-120b-a12b",
     },
     "gemini": {
         "nome": "Gemini",
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
         "texto": "gemini-flash-lite-latest",
+        "pensador": "gemini-flash-latest",
         "visao": "gemini-flash-lite-latest",
     },
 }
@@ -54,7 +56,8 @@ class ClienteIA:
         ordem = sorted(PROVEDORES, key=lambda p: p != preferido)
         return [p for p in ordem if getattr(self.config, f"chave_{p}").strip()]
 
-    def perguntar(self, mensagens: list[dict], imagem_png: bytes | None = None) -> Resposta:
+    def perguntar(self, mensagens: list[dict], imagem_png: bytes | None = None,
+                  pensar: bool = False) -> Resposta:
         ordem = self._ordem()
         if not ordem:
             raise ErroIA("Cadastre uma chave da Nvidia ou do Gemini nas configurações.")
@@ -63,12 +66,12 @@ class ClienteIA:
         falhas = []
         for provedor in ordem:
             dados = PROVEDORES[provedor]
-            tipo = "visao" if imagem_png else "texto"
+            tipo = "visao" if imagem_png else "pensador" if pensar else "texto"
             modelo = self.config.modelos.get(provedor, {}).get(tipo) or dados[tipo]
             chave = getattr(self.config, f"chave_{provedor}").strip()
             try:
                 r = self._postar(dados["url"], headers={"Authorization": f"Bearer {chave}"},
-                                 json={"model": modelo, "messages": mensagens}, timeout=45)
+                                 json={"model": modelo, "messages": mensagens}, timeout=120 if pensar else 45)
                 if r.status_code != 200:
                     falhas.append(f"{dados['nome']}: {_motivo(r.status_code)}")
                     continue
