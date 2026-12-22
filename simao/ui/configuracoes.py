@@ -1,0 +1,109 @@
+"""Janela de configurações: nome, chaves, opções e memória."""
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+                               QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout)
+
+from ..configuracao import Config, salvar
+
+
+class DialogoConfiguracoes(QDialog):
+    def __init__(self, config: Config, memoria, parent=None, gravar=salvar):
+        super().__init__(parent)
+        self.config, self.memoria, self._gravar = config, memoria, gravar
+        self.setWindowTitle("Configurações do Simão")
+        self.resize(520, 560)
+
+        self.nome = QLineEdit(config.nome_usuario)
+        self.nvidia = self._campo_chave(config.chave_nvidia)
+        self.gemini = self._campo_chave(config.chave_gemini)
+        self.preferido = QComboBox()
+        self.preferido.addItem("Nvidia", "nvidia")
+        self.preferido.addItem("Gemini", "gemini")
+        self.preferido.setCurrentIndex(self.preferido.findData(config.provedor_preferido))
+        self.chamado = QCheckBox('Atender quando eu disser "Simão" (o microfone fica aberto)')
+        self.chamado.setChecked(config.chamado_ligado)
+        self.iniciar = QCheckBox("Iniciar junto com o Windows")
+        self.iniciar.setChecked(config.iniciar_com_windows)
+        self.lembrar = QCheckBox("Deixar o Simão aprender sobre mim (memória)")
+        self.lembrar.setChecked(config.memoria_ligada)
+
+        aviso = QLabel("No plano gratuito do Gemini, o Google pode usar o que for enviado para "
+                       "melhorar produtos, e revisores humanos podem ler. Não diga nada sigiloso.")
+        aviso.setWordWrap(True)
+
+        formulario = QFormLayout()
+        formulario.addRow("Como quer ser chamado", self.nome)
+        formulario.addRow("Chave da Nvidia", self.nvidia)
+        formulario.addRow("Chave do Gemini", self.gemini)
+        formulario.addRow("", aviso)
+        formulario.addRow("Usar primeiro", self.preferido)
+
+        self.fatos = QListWidget()
+        botoes_memoria = QHBoxLayout()
+        for rotulo, acao in (("Corrigir", self._corrigir), ("Apagar", self._apagar),
+                             ("Apagar tudo", self._apagar_tudo)):
+            botao = QPushButton(rotulo)
+            botao.clicked.connect(acao)
+            botoes_memoria.addWidget(botao)
+
+        caixa = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        caixa.button(QDialogButtonBox.Save).setText("Salvar")
+        caixa.button(QDialogButtonBox.Cancel).setText("Cancelar")
+        caixa.accepted.connect(self.accept)
+        caixa.rejected.connect(self.reject)
+
+        self.corpo = QVBoxLayout(self)
+        self.corpo.addLayout(formulario)
+        for opcao in (self.chamado, self.iniciar, self.lembrar):
+            self.corpo.addWidget(opcao)
+        self.corpo.addWidget(QLabel("O que o Simão lembra de você:"))
+        self.corpo.addWidget(self.fatos)
+        self.corpo.addLayout(botoes_memoria)
+        self.corpo.addWidget(caixa)
+        self._listar()
+
+    @staticmethod
+    def _campo_chave(valor):
+        campo = QLineEdit(valor)
+        campo.setEchoMode(QLineEdit.Password)
+        campo.setPlaceholderText("cole a chave aqui")
+        return campo
+
+    def _listar(self):
+        self.fatos.clear()
+        for fato in self.memoria.listar():
+            item = QListWidgetItem(fato.texto)
+            item.setData(Qt.UserRole, fato.id)
+            self.fatos.addItem(item)
+
+    def _corrigir(self):
+        item = self.fatos.currentItem()
+        if item:
+            texto, ok = QInputDialog.getText(self, "Corrigir", "O certo é:", text=item.text())
+            if ok:
+                self.memoria.corrigir(item.data(Qt.UserRole), texto)
+                self._listar()
+
+    def _apagar(self):
+        item = self.fatos.currentItem()
+        if item:
+            self.memoria.apagar(item.data(Qt.UserRole))
+            self._listar()
+
+    def _apagar_tudo(self):
+        if QMessageBox.question(self, "Memória", "Apagar tudo o que o Simão lembra?") == QMessageBox.Yes:
+            self.memoria.apagar_tudo()
+            self._listar()
+
+    def accept(self):
+        c = self.config
+        c.nome_usuario = self.nome.text().strip()
+        c.chave_nvidia = self.nvidia.text().strip()
+        c.chave_gemini = self.gemini.text().strip()
+        c.provedor_preferido = self.preferido.currentData()
+        c.chamado_ligado = self.chamado.isChecked()
+        c.iniciar_com_windows = self.iniciar.isChecked()
+        c.memoria_ligada = self.lembrar.isChecked()
+        self._gravar(c)
+        super().accept()
