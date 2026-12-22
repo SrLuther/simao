@@ -153,3 +153,15 @@ def test_historico_limitado(tmp_path):
     for i in range(15):
         c.responder(f"m{i}")
     assert len(ia.chamadas[-1][0]) == 22  # instrução + 20 anteriores + atual
+
+
+def test_previsao_do_tempo(tmp_path):
+    from simao.tempo import Previsao
+
+    fontes = Fontes()
+    pedidos = []
+    fontes.previsao = lambda cidade="": pedidos.append(cidade) or Previsao("Recife", 25, 29, 18, 40, "chuva")
+    ia = IA({"acao": "tempo"})
+    c, *_ = nova(tmp_path, ia, fontes, cidade="Olinda")
+    assert "Recife" in c.responder("vai chover?").texto
+    assert pedidos == ["Olinda"] and len(ia.chamadas) == 1

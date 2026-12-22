@@ -4,7 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import QStandardPaths, QTimer
 from PySide6.QtWidgets import QApplication
 
-from . import windows
+from . import tempo, windows
 from .configuracao import carregar, pasta_dados, salvar
 from .conversa import Conversa
 from .ia import ClienteIA
@@ -44,6 +44,15 @@ def main():
             windows.iniciar_com_windows(config.iniciar_com_windows, sys.executable)
 
     janela.configurou.connect(aplicar_opcoes)
+
+    def atualizar_tempo():
+        janela.atualizar_previsao(tempo.previsao)
+
+    janela.configurou.connect(atualizar_tempo)
+    relogio_do_tempo = QTimer(janela)
+    relogio_do_tempo.timeout.connect(atualizar_tempo)
+    relogio_do_tempo.start(60 * 60 * 1000)
+    atualizar_tempo()
     aplicar_opcoes()
     if instalado:
         janela.criar_atalho = criar_atalho

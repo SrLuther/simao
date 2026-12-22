@@ -33,6 +33,8 @@ Descontraído, animado e bem-humorado, sempre em português do Brasil. Em notíc
 
 - **Aparência:** tema claro ou escuro, escolhido nas configurações (começa no claro). Visual aprovado em `docs/visual/moderno.png`, com atalhos para notícias, resumir a página e pesquisar.
 
+- **Previsão do tempo do dia** (acrescentada em 22/12/2026): aparece no painel e pode ser perguntada. A cidade é estimada pela internet (o endereço IP vai para o serviço ipwho.is) ou digitada nas configurações. Dados do Open-Meteo, sem chave.
+
 ## Fora desta fase
 Para fases seguintes: tarefas no computador, sempre com confirmação, e outras integrações. Também ficam fora: guardar o histórico completo das conversas entre sessões (a memória guarda só o que for aprendido sobre você) e instalador.
 

@@ -15,6 +15,8 @@ class DialogoConfiguracoes(QDialog):
         self.resize(520, 560)
 
         self.nome = QLineEdit(config.nome_usuario)
+        self.cidade = QLineEdit(config.cidade)
+        self.cidade.setPlaceholderText("vazio: descobrir pela internet")
         self.nvidia = self._campo_chave(config.chave_nvidia)
         self.gemini = self._campo_chave(config.chave_gemini)
         self.preferido = QComboBox()
@@ -42,6 +44,7 @@ class DialogoConfiguracoes(QDialog):
 
         formulario = QFormLayout()
         formulario.addRow("Como quer ser chamado", self.nome)
+        formulario.addRow("Cidade (previsão do tempo)", self.cidade)
         formulario.addRow("Chave da Nvidia", self.nvidia)
         formulario.addRow("Chave do Gemini", self.gemini)
         formulario.addRow("", aviso)
@@ -113,6 +116,7 @@ class DialogoConfiguracoes(QDialog):
     def accept(self):
         c = self.config
         c.nome_usuario = self.nome.text().strip()
+        c.cidade = self.cidade.text().strip()
         c.chave_nvidia = self.nvidia.text().strip()
         c.chave_gemini = self.gemini.text().strip()
         c.provedor_preferido = self.preferido.currentData()

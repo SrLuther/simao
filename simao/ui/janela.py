@@ -31,6 +31,7 @@ class JanelaPrincipal(QMainWindow):
     respondeu = Signal(object)
     abrir_link = Signal(str)
     configurou = Signal()
+    chegou_previsao = Signal(object)
 
     def __init__(self, conversa, config, memoria):
         super().__init__()
@@ -60,6 +61,12 @@ class JanelaPrincipal(QMainWindow):
         self.topo.setContentsMargins(16, 24, 16, 20)
         for widget in (foto, nome, self.estado, self.provedor):
             self.topo.addWidget(widget, 0, Qt.AlignHCenter)
+        self.tempo = QLabel()
+        self.tempo.setObjectName("suave")
+        self.tempo.setWordWrap(True)
+        self.tempo.setAlignment(Qt.AlignCenter)
+        self.topo.addSpacing(12)
+        self.topo.addWidget(self.tempo)
         self.topo.addStretch(1)
         self.topo.addWidget(self.hora, 0, Qt.AlignHCenter)
         self.topo.addWidget(self.relogio, 0, Qt.AlignHCenter)
@@ -116,6 +123,7 @@ class JanelaPrincipal(QMainWindow):
         self.setCentralWidget(self.painel_direito)
         self.aplicar_tema()
 
+        self.chegou_previsao.connect(self.mostrar_previsao)
         self.navegador = None
         self.voz = None
         self.criar_atalho = None
@@ -160,6 +168,20 @@ class JanelaPrincipal(QMainWindow):
         data, hora = saudacao_relogio(datetime.now()).split(" · ")
         self.hora.setText(hora)
         self.relogio.setText(data.replace(", ", "\n"))
+
+    def atualizar_previsao(self, buscar):
+        def tarefa():
+            try:
+                self.chegou_previsao.emit(buscar(self.config.cidade))
+            except Exception:
+                self.chegou_previsao.emit(None)
+
+        threading.Thread(target=tarefa, daemon=True).start()
+
+    def mostrar_previsao(self, p):
+        self.tempo.setText("previsão indisponível" if p is None else
+                           f"{p.cidade}\n{p.agora}° agora · {p.descricao}\n"
+                           f"máx. {p.maxima}° · mín. {p.minima}°\nchuva {p.chuva}%")
 
     def aplicar_tema(self):
         self.setStyleSheet(estilo(self.config.tema))

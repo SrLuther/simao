@@ -29,6 +29,12 @@ class ErroFonte(Exception):
     pass
 
 
+def previsao(cidade: str = ""):
+    from .tempo import previsao as buscar  # tempo.py usa este módulo
+
+    return buscar(cidade)
+
+
 def _baixar(url: str) -> bytes:
     r = requests.get(url, headers={"User-Agent": "Simao/0.1"}, timeout=15)
     r.raise_for_status()

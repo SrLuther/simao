@@ -10,6 +10,7 @@ from . import fontes as fontes_reais
 from .configuracao import Config, salvar as salvar_config
 from .fontes import ErroFonte, Item
 from .ia import ErroIA
+from .tempo import frase as frase_do_tempo
 
 SAUDACOES = [
     "Olá, {nome}! Como é que você está hoje?",
@@ -33,6 +34,7 @@ acao:
 - "responder": conversa comum; escreva em "resposta".
 - "noticias": notícias ou fatos recentes; "termo" é o assunto, vazio para as principais.
 - "wikipedia": fato geral que você precisa conferir; "termo" é o assunto.
+- "tempo": previsão do tempo; "termo" é a cidade, só se o usuário disser uma.
 - "google": somente quando o usuário pedir para procurar ou pesquisar; "termo" é a pesquisa.
 - "ver_pagina": o usuário fala da página aberta ou do que está na tela do navegador.
 - "definir_nome": o usuário diz como quer ser chamado; "termo" é o nome.
@@ -116,6 +118,10 @@ class Conversa:
             self.config.nome_usuario = termo[:40]
             self.salvar(self.config)
             return Fala(f"Combinado! Vou te chamar de {self._nome()}.", provedor=resposta.provedor)
+
+        if acao == "tempo":
+            previsao = self.fontes.previsao(termo or self.config.cidade)
+            return Fala(frase_do_tempo(previsao), provedor=resposta.provedor)
 
         links, imagem = [], None
         if acao in ("noticias", "wikipedia"):

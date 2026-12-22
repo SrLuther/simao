@@ -18,6 +18,7 @@ class Config:
     tema: str = "claro"  # "claro" | "escuro"
     voz: str = "Microsoft Maria"
     atalho_criado: bool = False
+    cidade: str = ""  # vazio: descobrir pela internet
 
 
 def pasta_dados() -> Path:
