@@ -142,6 +142,7 @@ class JanelaPrincipal(QMainWindow):
         self.navegador = None
         self.voz = None
         self.viva = None
+        self.cidade_detectada = ""
         self.mudo = False
         self.criar_atalho = None
         self.respondeu.connect(self._mostrar_fala)
@@ -293,6 +294,8 @@ class JanelaPrincipal(QMainWindow):
         threading.Thread(target=tarefa, daemon=True).start()
 
     def mostrar_previsao(self, p):
+        if p is not None:
+            self.cidade_detectada = p.cidade
         self.tempo.setText("previsão indisponível" if p is None else
                            f"{p.cidade}\n{p.agora}° agora · {p.descricao}\n"
                            f"máx. {p.maxima}° · mín. {p.minima}°\nchuva {p.chuva}%")

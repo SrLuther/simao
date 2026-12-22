@@ -62,8 +62,8 @@ def _microfone(parar: threading.Event):
 
 
 class Transcritor:
-    def __init__(self, avisar=lambda texto: None, modelo="small"):
-        self._modelo, self._avisar, self._nome = None, avisar, modelo
+    def __init__(self, avisar=lambda texto: None, modelo="small", lista=lambda: ["Simão"]):
+        self._modelo, self._avisar, self._nome, self._lista = None, avisar, modelo, lista
 
     def __call__(self, audio: np.ndarray) -> str:
         if self._modelo is None:
@@ -72,7 +72,7 @@ class Transcritor:
             self._avisar("preparando a voz (na primeira vez demora)...")
             self._modelo = WhisperModel(self._nome, device="cpu", compute_type="int8",
                                         download_root=str(pasta_dados() / "modelos"))
-        trechos, _ = self._modelo.transcribe(audio, language="pt", hotwords="Simão", vad_filter=True)
+        trechos, _ = self._modelo.transcribe(audio, language="pt", hotwords=", ".join(self._lista()), vad_filter=True)
         return " ".join(t.text.strip() for t in trechos).strip()
 
 
@@ -82,11 +82,12 @@ class Escuta(QObject):
     erro = Signal(str)
     estado = Signal(str)
 
-    def __init__(self, transcrever=None, microfone=_microfone, rapido=None):
+    def __init__(self, transcrever=None, microfone=_microfone, rapido=None,
+                 lista=lambda: ["Simão"], envolver=lambda local: local):
         super().__init__()
-        self._transcrever = transcrever or Transcritor(self.estado.emit)
+        self._transcrever = transcrever or envolver(Transcritor(self.estado.emit, lista=lista))
         # o chamado precisa de resposta rápida
-        self._rapido = rapido or transcrever or Transcritor(self.estado.emit, "base")
+        self._rapido = rapido or transcrever or Transcritor(self.estado.emit, "base", lista)
         self.ouvindo = False  # há fala chegando agora
         self.pensando = False  # transcrevendo
         self.nivel = 0.0  # volume do microfone, para a animação

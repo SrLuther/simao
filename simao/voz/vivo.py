@@ -10,6 +10,7 @@ from ..conversa import PENSADOR
 from ..fontes import ErroFonte
 from ..ia import ErroIA
 from ..tempo import frase
+from .transcricao import palavras
 
 MODELOS = ("gemini-4-live", "gemini-live-1")
 OCIOSO_S = 300  # sem ninguém falar, encerra: poupa a cota e fecha o microfone
@@ -129,6 +130,7 @@ class ConversaViva(QObject):
         self.pensando = False
         self.mudo = False
         self.nivel = 0.0
+        self.lista = lambda: palavras(config)
         self._descartar, self._falou_em = False, -CAUDA_S
         self._parar = threading.Event()
         self._eu, self._ele, self._retomar, self._ultima = "", "", None, 0.0
@@ -171,8 +173,10 @@ class ConversaViva(QObject):
         lembrancas = c.memoria.para_prompt() if self.config.memoria_ligada else ""
         sistema = INSTRUCAO.format(agora=datetime.now().strftime("%d/%m/%Y %H:%M"), nome=c._nome(),
                                    memoria=f"O que você sabe sobre o usuário:\n{lembrancas}" if lembrancas else "")
+        sistema += "\nNomes e termos que o usuário usa: " + ", ".join(self.lista()) + "."
         return {"response_modalities": ["AUDIO"], "system_instruction": sistema,
-                "input_audio_transcription": {}, "output_audio_transcription": {},
+                "input_audio_transcription": {"custom_vocabulary": self.lista()},
+                "output_audio_transcription": {},
                 "speech_config": {"voice_config": {"prebuilt_voice_config": {"voice_name": self.config.voz_natural}},
                                   "language_code": "pt-BR"},
                 "tools": [{"function_declarations": DECLARACOES}],

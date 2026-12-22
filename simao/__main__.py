@@ -15,6 +15,7 @@ from .voz.controle import ControleVoz
 from .voz.escuta import Escuta
 from .voz.fala import VozSaida
 from .voz.natural import VozNatural
+from .voz.transcricao import TranscritorGoogle, palavras
 from .voz.vivo import ConversaViva, Ferramentas
 
 
@@ -46,10 +47,15 @@ def main():
     ponte = PonteNavegador(navegador, mostrar=janela.mostrar_navegador)
     janela.conversa = Conversa(config, ClienteIA(config), memoria, ponte)
     janela.conversa.avisar = janela.recado.emit
+    def lista():
+        return palavras(config, janela.cidade_detectada)
+
     saida = VozNatural(config, VozSaida(config.voz))
-    controle = ControleVoz(saida, Escuta())
+    controle = ControleVoz(saida, Escuta(
+        lista=lista, envolver=lambda local: TranscritorGoogle(config, local, lista)))
     janela.por_voz(controle)
     viva = ConversaViva(config, Ferramentas(janela.conversa))
+    viva.lista = lista
     janela.por_conversa_viva(viva)
     windows.registrar_tecla_global(app, janela._apertou_falar)
 

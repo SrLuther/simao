@@ -13,6 +13,8 @@ class Config:
     provedor_preferido: str = "nvidia"
     modelos: dict = field(default_factory=dict)
     chamado_ligado: bool = False
+    vocabulario: str = ""  # nomes e termos que o reconhecedor deve acertar
+    transcritor: str = "computador"  # "computador" | "google" (botão Falar)
     interromper_falando: bool = False  # só funciona bem com fone
     iniciar_com_windows: bool = False
     memoria_ligada: bool = True
