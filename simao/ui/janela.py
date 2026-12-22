@@ -49,9 +49,14 @@ class JanelaPrincipal(QMainWindow):
             informacoes.addWidget(rotulo)
         engrenagem = QPushButton("Configurações")
         engrenagem.clicked.connect(self.abrir_configuracoes)
+        self.alternar_navegador = QPushButton("Esconder navegador")
+        self.alternar_navegador.hide()
+        self.alternar_navegador.clicked.connect(
+            lambda: self.mostrar_navegador(self.navegador.isHidden()))
         self.topo = QHBoxLayout()
         self.topo.addWidget(gato)
         self.topo.addLayout(informacoes, 1)
+        self.topo.addWidget(self.alternar_navegador, 0, Qt.AlignTop)
         self.topo.addWidget(engrenagem, 0, Qt.AlignTop)
 
         self.historico = QTextBrowser()
@@ -77,12 +82,28 @@ class JanelaPrincipal(QMainWindow):
         self.painel_direito.addWidget(esquerda)
         self.setCentralWidget(self.painel_direito)
 
+        self.navegador = None
         self.respondeu.connect(self._mostrar_fala)
         self.ocupado = False
         timer = QTimer(self)
         timer.timeout.connect(self._tique)
         timer.start(1000)
         self._tique()
+
+    def por_navegador(self, navegador):
+        self.navegador = navegador
+        self.painel_direito.addWidget(navegador)
+        self.painel_direito.setSizes([500, 700])
+        self.alternar_navegador.show()
+        self.abrir_link.connect(self._abrir_no_navegador)
+
+    def mostrar_navegador(self, visivel: bool = True):
+        self.navegador.setVisible(visivel)
+        self.alternar_navegador.setText("Esconder navegador" if visivel else "Mostrar navegador")
+
+    def _abrir_no_navegador(self, url: str):
+        self.mostrar_navegador()
+        self.navegador.abrir(url)
 
     def _tique(self):
         self.relogio.setText(saudacao_relogio(datetime.now()))

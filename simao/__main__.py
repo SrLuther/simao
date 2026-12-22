@@ -8,25 +8,18 @@ from .conversa import Conversa
 from .ia import ClienteIA
 from .memoria import Memoria
 from .ui.janela import JanelaPrincipal
-
-
-class SemNavegador:
-    def pesquisar_google(self, termo):
-        return "O navegador ainda não está disponível."
-
-    def texto_atual(self):
-        return ""
-
-    def captura_png(self):
-        return b""
+from .ui.navegador import Navegador, PonteNavegador
 
 
 def main():
     app = QApplication(sys.argv)
     config = carregar()
     memoria = Memoria(pasta_dados())
-    conversa = Conversa(config, ClienteIA(config), memoria, SemNavegador())
-    janela = JanelaPrincipal(conversa, config, memoria)
+    janela = JanelaPrincipal(None, config, memoria)
+    navegador = Navegador()
+    janela.por_navegador(navegador)
+    ponte = PonteNavegador(navegador, mostrar=janela.mostrar_navegador)
+    janela.conversa = Conversa(config, ClienteIA(config), memoria, ponte)
     janela.show()
     if not (config.chave_nvidia or config.chave_gemini):
         QTimer.singleShot(0, janela.abrir_configuracoes)
