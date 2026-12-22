@@ -128,6 +128,7 @@ class ConversaViva(QObject):
         self.ativa = False
         self.pensando = False
         self.mudo = False
+        self.nivel = 0.0
         self._descartar, self._falou_em = False, -CAUDA_S
         self._parar = threading.Event()
         self._eu, self._ele, self._retomar, self._ultima = "", "", None, 0.0
@@ -159,7 +160,10 @@ class ConversaViva(QObject):
             self._falou_em = agora
         proprio = self.alto.tocando or self.pensando or agora - self._falou_em < CAUDA_S
         if self.mudo or (proprio and not self.config.interromper_falando):
+            self.nivel = 0.0
             return bytes(len(dados))
+        amostras = memoryview(dados[:len(dados) // 2 * 2]).cast("h")
+        self.nivel = (sum(a * a for a in amostras) / max(len(amostras), 1)) ** 0.5 / 32768
         return dados
 
     def _configuracao(self) -> dict:

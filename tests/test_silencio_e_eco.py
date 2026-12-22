@@ -4,7 +4,8 @@ from PySide6.QtCore import QObject, Signal
 
 from simao.configuracao import Config
 from simao.memoria import Memoria
-from simao.ui.janela import CORES_ARO, JanelaPrincipal
+from simao.ui.aro import CORES_ARO
+from simao.ui.janela import JanelaPrincipal
 from simao.voz.controle import ControleVoz
 from simao.voz.vivo import ConversaViva
 from tests.test_janela import ConversaFalsa

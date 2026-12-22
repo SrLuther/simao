@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWind
 
 from ..conversa import Fala
 from ..ia import PROVEDORES
+from .aro import CORES_ARO, Aro
 from .configuracoes import DialogoConfiguracoes
 from .historico import Historico
 from .tema import cores, estilo
@@ -19,8 +20,9 @@ _DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta
          "sábado", "domingo"]
 
 
-CORES_ARO = {"ouvindo": "#2f80ff", "falando": "#22c55e", "pensando": "#facc15",
-             "repouso": "#f97316", "botao": "#ef4444", "mudo": "#9ca3af"}
+TEXTOS_ESTADO = {"ouvindo": "Ouvindo você", "falando": "Falando", "pensando": "Pensando...",
+                 "repouso": 'Em repouso: diga "Simão"', "botao": "Aperte Falar",
+                 "mudo": "Microfone desligado"}
 
 
 def pasta_recursos() -> Path:
@@ -45,13 +47,11 @@ class JanelaPrincipal(QMainWindow):
         self.setWindowIcon(QIcon(str(pasta_recursos() / "gato.ico")))
         self.resize(1400, 820)
 
-        foto = QLabel()
-        foto.setPixmap(QPixmap(str(pasta_recursos() / "gato.png")).scaled(
-            150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        self.aro = foto
-        foto.setObjectName("aro")
-        foto.setFixedSize(164, 164)
-        foto.setAlignment(Qt.AlignCenter)
+        self.aro = Aro(QPixmap(str(pasta_recursos() / "gato.png")))
+        self.situacao_texto = QLabel()
+        self.situacao_texto.setWordWrap(True)
+        self.situacao_texto.setFixedWidth(178)
+        self.situacao_texto.setAlignment(Qt.AlignCenter)
         nome = QLabel("Simão")
         nome.setObjectName("nome")
         self.estado = QLabel("pronto")
@@ -70,7 +70,7 @@ class JanelaPrincipal(QMainWindow):
         lateral.setFixedWidth(210)
         self.topo = QVBoxLayout(lateral)
         self.topo.setContentsMargins(16, 24, 16, 20)
-        for widget in (foto, nome, self.estado, self.provedor):
+        for widget in (self.aro, nome, self.situacao_texto, self.estado, self.provedor):
             self.topo.addWidget(widget, 0, Qt.AlignHCenter)
         self.tempo = QLabel()
         self.tempo.setObjectName("suave")
@@ -152,10 +152,10 @@ class JanelaPrincipal(QMainWindow):
         timer.timeout.connect(self._tique)
         timer.start(1000)
         self._tique()
-        self._cor = ""
+        self._situacao = ""
         aro = QTimer(self)
         aro.timeout.connect(self.atualizar_aro)
-        aro.start(150)
+        aro.start(100)
         self.atualizar_aro()
 
     def por_navegador(self, navegador):
@@ -268,10 +268,15 @@ class JanelaPrincipal(QMainWindow):
         return "repouso" if self.config.chamado_ligado else "botao"
 
     def atualizar_aro(self):
-        cor = CORES_ARO[self.situacao()]
-        if cor != self._cor:
-            self._cor = cor
-            self.aro.setStyleSheet(f"QLabel#aro {{ border: 6px solid {cor}; border-radius: 82px; }}")
+        situacao = self.situacao()
+        viva = self.viva and self.viva.ativa
+        fonte = self.viva if viva else getattr(self.voz, "escuta", None)
+        self.aro.definir(situacao, getattr(fonte, "nivel", 0.0))
+        if situacao != self._situacao:
+            self._situacao = situacao
+            self.situacao_texto.setText(TEXTOS_ESTADO[situacao])
+            self.situacao_texto.setStyleSheet(
+                f"font-size: 16px; font-weight: 600; color: {CORES_ARO[situacao]};")
 
     def _tique(self):
         data, hora = saudacao_relogio(datetime.now()).split(" · ")

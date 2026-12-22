@@ -89,6 +89,7 @@ class Escuta(QObject):
         self._rapido = rapido or transcrever or Transcritor(self.estado.emit, "base")
         self.ouvindo = False  # há fala chegando agora
         self.pensando = False  # transcrevendo
+        self.nivel = 0.0  # volume do microfone, para a animação
         self._microfone = microfone
         self._pedidos = queue.Queue()
         self._parar = threading.Event()
@@ -162,7 +163,14 @@ class Escuta(QObject):
         def comecou():
             self.ouvindo = True
 
-        audio = cortar_silencio(self._microfone(self._parar), espera_s=8 if botao else 3600, comecou=comecou)
+        def medindo(blocos):
+            for bloco in blocos:
+                self.nivel = float(np.sqrt(np.mean(np.square(bloco))))
+                yield bloco
+
+        audio = cortar_silencio(medindo(self._microfone(self._parar)), espera_s=8 if botao else 3600,
+                                comecou=comecou)
+        self.nivel = 0.0
         self.ouvindo = False
         if self._parar.is_set():
             self.estado.emit("pronto")

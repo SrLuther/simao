@@ -4,7 +4,8 @@ import pytest
 
 from simao.configuracao import Config
 from simao.memoria import Memoria
-from simao.ui.janela import CORES_ARO, JanelaPrincipal
+from simao.ui.aro import CORES_ARO
+from simao.ui.janela import JanelaPrincipal
 from simao.voz.controle import ControleVoz
 from simao.voz.escuta import Escuta, separar_chamado
 from tests.test_janela import ConversaFalsa
@@ -88,4 +89,4 @@ def test_cores_do_aro(app, tmp_path):
     janela.ocupado = True
     assert janela.situacao() == "pensando"
     janela.atualizar_aro()
-    assert CORES_ARO["pensando"] in janela.aro.styleSheet()
+    assert janela.aro.situacao == "pensando"
