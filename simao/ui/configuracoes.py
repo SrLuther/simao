@@ -44,6 +44,8 @@ class DialogoConfiguracoes(QDialog):
         self.voz_natural.setCurrentText(config.voz_natural)
         self.chamado = QCheckBox('Atender quando eu disser "Simão" (o microfone fica aberto)')
         self.chamado.setChecked(config.chamado_ligado)
+        self.interromper = QCheckBox("Na conversa ao vivo, interromper falando (só com fone)")
+        self.interromper.setChecked(config.interromper_falando)
         self.iniciar = QCheckBox("Iniciar junto com o Windows")
         self.iniciar.setChecked(config.iniciar_com_windows)
         self.lembrar = QCheckBox("Deixar o Simão aprender sobre mim (memória)")
@@ -94,7 +96,7 @@ class DialogoConfiguracoes(QDialog):
 
         self.corpo = QVBoxLayout(self)
         self.corpo.addLayout(formulario)
-        for opcao in (self.chamado, self.iniciar, self.lembrar):
+        for opcao in (self.chamado, self.interromper, self.iniciar, self.lembrar):
             self.corpo.addWidget(opcao)
         self.corpo.addWidget(QLabel("O que o Simão lembra de você:"))
         self.corpo.addWidget(self.fatos)
@@ -177,6 +179,7 @@ class DialogoConfiguracoes(QDialog):
         c.chave_gemini = self.gemini.text().strip()
         c.provedor_preferido = self.preferido.currentData()
         c.chamado_ligado = self.chamado.isChecked()
+        c.interromper_falando = self.interromper.isChecked()
         c.iniciar_com_windows = self.iniciar.isChecked()
         c.memoria_ligada = self.lembrar.isChecked()
         c.tema = self.tema.currentData()

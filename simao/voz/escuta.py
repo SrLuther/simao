@@ -107,6 +107,13 @@ class Escuta(QObject):
             self._pedidos.put("botao")
             self._parar.set()
 
+    def cancelar(self):
+        """Fecha o microfone agora, inclusive a escuta pedida pelo botão."""
+        with self._trava:
+            while not self._pedidos.empty():
+                self._pedidos.get_nowait()
+            self._parar.set()
+
     def ligar_chamado(self, ligado: bool):
         self._chamado = ligado
         self._interromper_chamado()

@@ -78,7 +78,8 @@ def test_escuta_usa_o_reconhecedor_rapido_no_chamado_e_marca_que_ouve(app):
 
 def test_cores_do_aro(app, tmp_path):
     assert CORES_ARO == {"ouvindo": "#2f80ff", "falando": "#22c55e", "pensando": "#facc15",
-                         "repouso": "#f97316", "botao": "#ef4444"}
+                         "repouso": "#f97316", "botao": "#ef4444",
+                         "mudo": "#9ca3af"}
     config = Config()
     janela = JanelaPrincipal(ConversaFalsa(), config, Memoria(tmp_path))
     assert janela.situacao() == "botao"

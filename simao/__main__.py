@@ -57,7 +57,7 @@ def main():
 
     def aplicar_opcoes():
         saida.usar(config.voz)
-        controle.escuta.ligar_chamado(config.chamado_ligado and not viva.ativa)
+        controle.escuta.ligar_chamado(config.chamado_ligado and not viva.ativa and not janela.mudo)
         if instalado:
             tentar(lambda: windows.iniciar_com_windows(config.iniciar_com_windows, sys.executable),
                    "o início automático", janela._avisar)

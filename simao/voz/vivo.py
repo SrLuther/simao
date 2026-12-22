@@ -13,6 +13,7 @@ from ..tempo import frase
 
 MODELOS = ("gemini-4-live", "gemini-live-1")
 OCIOSO_S = 300  # sem ninguém falar, encerra: poupa a cota e fecha o microfone
+CAUDA_S = 0.6  # depois de ele falar, o som ainda está no ambiente
 
 INSTRUCAO = """Você é o Simão, um assistente pessoal com cara de gato preto, numa conversa por voz.
 Jeito descontraído, animado e bem-humorado; sério em notícias graves. Fale somente português do
@@ -126,6 +127,8 @@ class ConversaViva(QObject):
         self.alto = Alto()
         self.ativa = False
         self.pensando = False
+        self.mudo = False
+        self._descartar, self._falou_em = False, -CAUDA_S
         self._parar = threading.Event()
         self._eu, self._ele, self._retomar, self._ultima = "", "", None, 0.0
 
@@ -138,6 +141,7 @@ class ConversaViva(QObject):
         self.ativa = True
         self._parar = threading.Event()
         self._retomar = None
+        self._descartar = False
         threading.Thread(target=lambda: asyncio.run(self._rodar(self._parar)), daemon=True).start()
 
     def parar(self):
@@ -145,7 +149,18 @@ class ConversaViva(QObject):
         self.alto.limpar()
 
     def interromper(self):
+        self._descartar = True  # o resto desta resposta ainda pode estar chegando
         self.alto.limpar()
+        self._falou_em = -CAUDA_S
+
+    def filtrar(self, dados: bytes, agora: float) -> bytes:
+        """Silêncio no lugar do microfone quando ele não deve ouvir (mudo, ou a própria voz)."""
+        if self.alto.tocando:
+            self._falou_em = agora
+        proprio = self.alto.tocando or self.pensando or agora - self._falou_em < CAUDA_S
+        if self.mudo or (proprio and not self.config.interromper_falando):
+            return bytes(len(dados))
+        return dados
 
     def _configuracao(self) -> dict:
         c = self.ferramentas.c
@@ -172,7 +187,7 @@ class ConversaViva(QObject):
 
             def por(dados):
                 if not fila.full():
-                    fila.put_nowait(dados)
+                    fila.put_nowait(self.filtrar(dados, time.monotonic()))
 
             def do_microfone(dados, *_):
                 laco.call_soon_threadsafe(por, bytes(dados))
@@ -243,7 +258,7 @@ class ConversaViva(QObject):
 
     async def _tratar(self, sessao, r):
         """False pede uma reconexão."""
-        if r.data:
+        if r.data and not self._descartar:
             self.alto.tocar(r.data)
         novo = r.session_resumption_update
         if novo and novo.resumable:
@@ -254,11 +269,13 @@ class ConversaViva(QObject):
                 self._eu += sc.input_transcription.text
                 self._ultima = time.monotonic()
                 self.ferramentas.pessoa_falou()
+                self._descartar = False
             if sc.output_transcription and sc.output_transcription.text:
                 self._ele += sc.output_transcription.text
             if sc.interrupted:
                 self.alto.limpar()
             if sc.turn_complete or sc.interrupted:
+                self._descartar = False
                 self._registrar()
         if r.tool_call:
             from google.genai import types

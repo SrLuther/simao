@@ -20,7 +20,7 @@ _DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta
 
 
 CORES_ARO = {"ouvindo": "#2f80ff", "falando": "#22c55e", "pensando": "#facc15",
-             "repouso": "#f97316", "botao": "#ef4444"}
+             "repouso": "#f97316", "botao": "#ef4444", "mudo": "#9ca3af"}
 
 
 def pasta_recursos() -> Path:
@@ -88,6 +88,10 @@ class JanelaPrincipal(QMainWindow):
             lambda: self.mostrar_navegador(self.navegador.isHidden()))
         engrenagem = QPushButton("Configurações")
         engrenagem.clicked.connect(self.abrir_configuracoes)
+        self.botao_silenciar = QPushButton("🔇 Silenciar")
+        self.botao_silenciar.setToolTip("Fecha o microfone até você ligar de novo")
+        self.botao_silenciar.clicked.connect(lambda: self.silenciar(not self.mudo))
+        self.topo.addWidget(self.botao_silenciar)
         self.topo.addWidget(self.alternar_navegador)
         self.topo.addWidget(engrenagem)
 
@@ -138,6 +142,7 @@ class JanelaPrincipal(QMainWindow):
         self.navegador = None
         self.voz = None
         self.viva = None
+        self.mudo = False
         self.criar_atalho = None
         self.respondeu.connect(self._mostrar_fala)
         self.recado.connect(self._mostrar_recado)
@@ -170,6 +175,18 @@ class JanelaPrincipal(QMainWindow):
         controle.pedido.connect(self.enviar)
         controle.estado.connect(self._mostrar_estado)
         controle.erro.connect(self._avisar)
+
+    def silenciar(self, mudo: bool):
+        self.mudo = mudo
+        self.botao_silenciar.setText("🎙 Reativar microfone" if mudo else "🔇 Silenciar")
+        if self.viva:
+            self.viva.mudo = mudo
+        if self.voz:
+            if mudo:
+                self.voz.escuta.cancelar()
+            livre = not mudo and not (self.viva and self.viva.ativa)
+            self.voz.escuta.ligar_chamado(livre and self.config.chamado_ligado)
+        self.estado.setText("microfone desligado" if mudo else "pronto")
 
     def por_conversa_viva(self, viva):
         self.viva = viva
@@ -204,12 +221,14 @@ class JanelaPrincipal(QMainWindow):
         self.botao_conversar.setText("💬 Conversar")
         if self.voz:
             self.botao_falar.setText("🎤 Falar")
-            self.voz.escuta.ligar_chamado(self.config.chamado_ligado)
+            self.voz.escuta.ligar_chamado(self.config.chamado_ligado and not self.mudo)
 
     def _apertou_falar(self):
         if self.viva and self.viva.ativa:
             self.viva.interromper()
         else:
+            if self.mudo:
+                self.silenciar(False)
             self.voz.apertar_botao()
 
     def _mostrar_estado(self, texto: str):
@@ -233,6 +252,8 @@ class JanelaPrincipal(QMainWindow):
     def situacao(self) -> str:
         """O que o Simão está fazendo, para a cor do aro."""
         if self.viva and self.viva.ativa:
+            if self.mudo and not (self.viva.alto.tocando or self.viva.pensando):
+                return "mudo"
             return "falando" if self.viva.alto.tocando else "pensando" if self.viva.pensando else "ouvindo"
         saida = getattr(self.voz, "saida", None)
         escuta = getattr(self.voz, "escuta", None)
@@ -242,6 +263,8 @@ class JanelaPrincipal(QMainWindow):
             return "ouvindo"
         if self.ocupado or getattr(escuta, "pensando", False) or getattr(saida, "preparando", False):
             return "pensando"
+        if self.mudo:
+            return "mudo"
         return "repouso" if self.config.chamado_ligado else "botao"
 
     def atualizar_aro(self):

@@ -13,6 +13,7 @@ class Config:
     provedor_preferido: str = "nvidia"
     modelos: dict = field(default_factory=dict)
     chamado_ligado: bool = False
+    interromper_falando: bool = False  # só funciona bem com fone
     iniciar_com_windows: bool = False
     memoria_ligada: bool = True
     tema: str = "claro"  # "claro" | "escuro"
