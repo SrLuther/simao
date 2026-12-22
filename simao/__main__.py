@@ -14,6 +14,8 @@ from .ui.navegador import Navegador, PonteNavegador
 from .voz.controle import ControleVoz
 from .voz.escuta import Escuta
 from .voz.fala import VozSaida
+from .voz.natural import VozNatural
+from .voz.vivo import ConversaViva, Ferramentas
 
 
 def criar_atalho():
@@ -44,16 +46,18 @@ def main():
     ponte = PonteNavegador(navegador, mostrar=janela.mostrar_navegador)
     janela.conversa = Conversa(config, ClienteIA(config), memoria, ponte)
     janela.conversa.avisar = janela.recado.emit
-    saida = VozSaida(config.voz)
+    saida = VozNatural(config, VozSaida(config.voz))
     controle = ControleVoz(saida, Escuta())
     janela.por_voz(controle)
-    windows.registrar_tecla_global(app, controle.apertar_botao)
+    viva = ConversaViva(config, Ferramentas(janela.conversa))
+    janela.por_conversa_viva(viva)
+    windows.registrar_tecla_global(app, janela._apertou_falar)
 
     instalado = getattr(sys, "frozen", False)  # só o .exe mexe no Windows
 
     def aplicar_opcoes():
         saida.usar(config.voz)
-        controle.escuta.ligar_chamado(config.chamado_ligado)
+        controle.escuta.ligar_chamado(config.chamado_ligado and not viva.ativa)
         if instalado:
             tentar(lambda: windows.iniciar_com_windows(config.iniciar_com_windows, sys.executable),
                    "o início automático", janela._avisar)

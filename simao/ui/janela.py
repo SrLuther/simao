@@ -19,6 +19,10 @@ _DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta
          "sábado", "domingo"]
 
 
+CORES_ARO = {"ouvindo": "#2f80ff", "falando": "#22c55e", "pensando": "#facc15",
+             "repouso": "#f97316", "botao": "#ef4444"}
+
+
 def pasta_recursos() -> Path:
     return Path(getattr(sys, "_MEIPASS", Path(__file__).parents[2])) / "assets"
 
@@ -44,6 +48,10 @@ class JanelaPrincipal(QMainWindow):
         foto = QLabel()
         foto.setPixmap(QPixmap(str(pasta_recursos() / "gato.png")).scaled(
             150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.aro = foto
+        foto.setObjectName("aro")
+        foto.setFixedSize(164, 164)
+        foto.setAlignment(Qt.AlignCenter)
         nome = QLabel("Simão")
         nome.setObjectName("nome")
         self.estado = QLabel("pronto")
@@ -54,6 +62,8 @@ class JanelaPrincipal(QMainWindow):
         for rotulo in (self.estado, self.provedor, self.relogio):
             rotulo.setObjectName("suave")
             rotulo.setWordWrap(True)
+            rotulo.setFixedWidth(178)
+            rotulo.setAlignment(Qt.AlignCenter)
 
         lateral = QFrame()
         lateral.setObjectName("lateral")
@@ -127,6 +137,7 @@ class JanelaPrincipal(QMainWindow):
         self.chegou_previsao.connect(self.mostrar_previsao)
         self.navegador = None
         self.voz = None
+        self.viva = None
         self.criar_atalho = None
         self.respondeu.connect(self._mostrar_fala)
         self.recado.connect(self._mostrar_recado)
@@ -136,6 +147,11 @@ class JanelaPrincipal(QMainWindow):
         timer.timeout.connect(self._tique)
         timer.start(1000)
         self._tique()
+        self._cor = ""
+        aro = QTimer(self)
+        aro.timeout.connect(self.atualizar_aro)
+        aro.start(150)
+        self.atualizar_aro()
 
     def por_navegador(self, navegador):
         self.navegador = navegador
@@ -149,13 +165,56 @@ class JanelaPrincipal(QMainWindow):
         self.botao_falar = QPushButton("🎤 Falar")
         self.botao_falar.setObjectName("principal")
         self.botao_falar.setToolTip("Falar com o Simão (Ctrl+Alt+S). Também interrompe a fala dele.")
-        self.botao_falar.clicked.connect(controle.apertar_botao)
+        self.botao_falar.clicked.connect(self._apertou_falar)
         self.linha.addWidget(self.botao_falar)
         controle.pedido.connect(self.enviar)
         controle.estado.connect(self._mostrar_estado)
         controle.erro.connect(self._avisar)
 
+    def por_conversa_viva(self, viva):
+        self.viva = viva
+        self.botao_conversar = QPushButton("💬 Conversar")
+        self.botao_conversar.setObjectName("principal")
+        self.botao_conversar.setToolTip("Conversa ao vivo. O áudio do microfone vai para o Google.")
+        self.botao_conversar.clicked.connect(self.alternar_conversa)
+        self.linha.addWidget(self.botao_conversar)
+        nome = lambda: self.config.nome_usuario or "Você"
+        viva.ouviu.connect(lambda t: self.historico.acrescentar(nome(), t, do_usuario=True))
+        viva.falou.connect(lambda t, links: self.historico.acrescentar("Simão", t, links))
+        viva.estado.connect(self.estado.setText)
+        viva.erro.connect(self._avisar)
+        viva.encerrou.connect(self._conversa_acabou)
+
+    def alternar_conversa(self):
+        if self.viva.ativa:
+            self.viva.parar()
+            return
+        if self.voz:  # só um dono do microfone e do som por vez
+            self.voz.saida.parar()
+            self.voz.escuta.ligar_chamado(False)
+        self.viva.iniciar()
+        if self.viva.ativa:
+            self.botao_conversar.setText("⏹ Encerrar conversa")
+            if self.voz:
+                self.botao_falar.setText("✋ Interromper")
+        else:
+            self._conversa_acabou()
+
+    def _conversa_acabou(self):
+        self.botao_conversar.setText("💬 Conversar")
+        if self.voz:
+            self.botao_falar.setText("🎤 Falar")
+            self.voz.escuta.ligar_chamado(self.config.chamado_ligado)
+
+    def _apertou_falar(self):
+        if self.viva and self.viva.ativa:
+            self.viva.interromper()
+        else:
+            self.voz.apertar_botao()
+
     def _mostrar_estado(self, texto: str):
+        if self.viva and self.viva.ativa:
+            return
         if not (self.ocupado and texto == "pronto"):
             self.estado.setText(texto)
 
@@ -170,6 +229,26 @@ class JanelaPrincipal(QMainWindow):
     def _abrir_no_navegador(self, url: str):
         self.mostrar_navegador()
         self.navegador.abrir(url)
+
+    def situacao(self) -> str:
+        """O que o Simão está fazendo, para a cor do aro."""
+        if self.viva and self.viva.ativa:
+            return "falando" if self.viva.alto.tocando else "pensando" if self.viva.pensando else "ouvindo"
+        saida = getattr(self.voz, "saida", None)
+        escuta = getattr(self.voz, "escuta", None)
+        if getattr(saida, "falando", False):
+            return "falando"
+        if getattr(escuta, "ouvindo", False):
+            return "ouvindo"
+        if self.ocupado or getattr(escuta, "pensando", False) or getattr(saida, "preparando", False):
+            return "pensando"
+        return "repouso" if self.config.chamado_ligado else "botao"
+
+    def atualizar_aro(self):
+        cor = CORES_ARO[self.situacao()]
+        if cor != self._cor:
+            self._cor = cor
+            self.aro.setStyleSheet(f"QLabel#aro {{ border: 6px solid {cor}; border-radius: 82px; }}")
 
     def _tique(self):
         data, hora = saudacao_relogio(datetime.now()).split(" · ")
@@ -223,7 +302,7 @@ class JanelaPrincipal(QMainWindow):
 
     def _mostrar_fala(self, fala: Fala):
         self.historico.acrescentar("Simão", fala.texto, fala.links)
-        if self.voz:
+        if self.voz and not (self.viva and self.viva.ativa):
             self.voz.falar(fala.texto)
         if fala.provedor:
             self.provedor.setText(f"Usando: {PROVEDORES[fala.provedor]['nome']}")

@@ -7,6 +7,13 @@ if sys.stdout is None:  # .exe sem console
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w")
 
+if "--autoteste" in sys.argv:  # confere se o .exe leva as bibliotecas
+    import ctranslate2, faster_whisper, sounddevice
+    from google import genai
+    from google.genai import types
+    genai.Client(api_key="x", http_options={"api_version": "v1beta"}).aio.live
+    sys.exit(0)
+
 from simao.__main__ import main
 
 main()

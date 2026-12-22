@@ -17,6 +17,7 @@ class ControleVoz(QObject):
 
     def apertar_botao(self):
         self.saida.parar()
+        self.escuta.pausar(False)  # fala interrompida não avisa que terminou
         self.escuta.escutar()
 
     def falar(self, texto: str):

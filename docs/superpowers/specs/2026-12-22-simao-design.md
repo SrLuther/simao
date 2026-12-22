@@ -39,6 +39,8 @@ Descontraído, animado e bem-humorado, sempre em português do Brasil. Em notíc
 
 - **Gerenciador de arquivos** (acrescentado em 22/12/2026, aprovado pelo usuário com o aviso de instalador sem assinatura): nas configurações o Simão verifica se o RustyFiles está instalado; se não, oferece baixar do lançamento oficial, confere o SHA-256 e abre o instalador. Pedidos de abrir pasta vão para ele, ou para o Explorador. Só abre pastas: não move nem apaga.
 
+- **Conversa ao vivo** (acrescentada em 22/12/2026, aprovada pelo usuário sabendo que o áudio vai para o Google): botão Conversar com o Gemini Live, voz natural, interrupção por voz, com as funções do Simão. As respostas do modo de texto também usam voz natural do Gemini, com a do Windows de reserva.
+
 ## Fora desta fase
 Para fases seguintes: tarefas no computador, sempre com confirmação, e outras integrações. Também ficam fora: guardar o histórico completo das conversas entre sessões (a memória guarda só o que for aprendido sobre você) e instalador.
 

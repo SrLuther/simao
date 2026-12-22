@@ -22,7 +22,13 @@ Nunca mande a chave por conversa ou e-mail.
 ## Arquivos
 Diga "abra a pasta Downloads". Se o [RustyFiles](https://github.com/gelenmedya/rustyfiles) estiver instalado, abre nele. Dá para instalá-lo em Configurações; o instalador dele ainda não é assinado.
 
+## Cores do aro
+Azul: ouvindo. Amarelo: pensando. Verde: falando. Laranja: em repouso, esperando "Simão". Vermelho: só escuta pelo botão.
+
 ## Voz
+**Conversar** abre a conversa ao vivo: fale à vontade e interrompa falando. O áudio vai para o Google e, no plano gratuito, pode ser revisado por pessoas. Use fone. Encerra sozinha após 5 minutos de silêncio.
+As respostas escritas são lidas com a voz natural do Gemini; sem internet ou cota, com a voz do Windows.
+
 Botão **Falar** ou Ctrl+Alt+S. O chamado "Simão" se liga nas configurações.
 
 ## Para quem for mexer no código

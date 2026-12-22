@@ -37,6 +37,10 @@ class VozSaida(QObject):
     def parar(self):
         self._tts.stop()
 
+    @property
+    def falando(self) -> bool:
+        return self._tts.state() == QTextToSpeech.State.Speaking
+
     def _mudou(self, estado):
         if estado in (QTextToSpeech.State.Ready, QTextToSpeech.State.Error):
             self.terminou.emit()

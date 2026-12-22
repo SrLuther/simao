@@ -16,7 +16,8 @@ class Config:
     iniciar_com_windows: bool = False
     memoria_ligada: bool = True
     tema: str = "claro"  # "claro" | "escuro"
-    voz: str = "Microsoft Maria"
+    voz: str = "Microsoft Maria"  # reserva, quando a voz natural não está disponível
+    voz_natural: str = "Puck"
     atalho_criado: bool = False
     cidade: str = ""  # vazio: descobrir pela internet
 

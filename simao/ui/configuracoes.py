@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 
 from .. import arquivos
 from ..configuracao import Config, salvar
+from ..voz.natural import VOZES
 
 
 class DialogoConfiguracoes(QDialog):
@@ -38,6 +39,9 @@ class DialogoConfiguracoes(QDialog):
         for nome in vozes or [config.voz]:
             self.voz.addItem(nome.replace("Microsoft ", ""), nome)
         self.voz.setCurrentIndex(max(self.voz.findData(config.voz), 0))
+        self.voz_natural = QComboBox()
+        self.voz_natural.addItems(VOZES)
+        self.voz_natural.setCurrentText(config.voz_natural)
         self.chamado = QCheckBox('Atender quando eu disser "Simão" (o microfone fica aberto)')
         self.chamado.setChecked(config.chamado_ligado)
         self.iniciar = QCheckBox("Iniciar junto com o Windows")
@@ -63,7 +67,8 @@ class DialogoConfiguracoes(QDialog):
         formulario.addRow("", aviso)
         formulario.addRow("Usar primeiro", self.preferido)
         formulario.addRow("Aparência", self.tema)
-        formulario.addRow("Voz do Simão", self.voz)
+        formulario.addRow("Voz natural (Gemini)", self.voz_natural)
+        formulario.addRow("Voz de reserva (Windows)", self.voz)
         if atalho:
             botao_atalho = QPushButton("Criar atalho na área de trabalho")
             botao_atalho.clicked.connect(atalho)
@@ -176,5 +181,6 @@ class DialogoConfiguracoes(QDialog):
         c.memoria_ligada = self.lembrar.isChecked()
         c.tema = self.tema.currentData()
         c.voz = self.voz.currentData()
+        c.voz_natural = self.voz_natural.currentText()
         self._gravar(c)
         super().accept()

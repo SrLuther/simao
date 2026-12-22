@@ -9,8 +9,11 @@ from PySide6.QtCore import QObject, Signal
 from ..configuracao import pasta_dados
 
 TAXA = 16000
-_CHAMADO = re.compile(r"^\s*sim[ãa]o\b[\s,!.?:;-]*(.*)$", re.IGNORECASE | re.DOTALL)
-_SAUDA = re.compile(r"^\s*(ol[áa]|oi|ei)[,!]?\s+sim[ãa]o\b", re.IGNORECASE)
+# o reconhecedor nem sempre escreve "Simão" do mesmo jeito
+_NOME = r"(?:sim[ãa][ou]|simon|symon|chim[ãa]o|cim[ãa]o|sim,\s*n[ãa]o)(?!\w)"
+_CHAMADO = re.compile(rf"^\s*{_NOME}[\s,!.?:;-]*(.*)$", re.IGNORECASE | re.DOTALL)
+_SAUDA = re.compile(rf"^\s*(ol[áa]|oi|ei|ô|opa|e a[íi]|fala|bom dia|boa tarde|boa noite)[,!]?\s+{_NOME}",
+                    re.IGNORECASE)
 
 
 def separar_chamado(texto: str) -> str | None:
@@ -21,7 +24,8 @@ def separar_chamado(texto: str) -> str | None:
     return achado.group(1).strip() if achado else None
 
 
-def cortar_silencio(blocos, limiar=0.01, silencio_s=1.2, maximo_s=30, espera_s=8) -> np.ndarray:
+def cortar_silencio(blocos, limiar=0.01, silencio_s=1.2, maximo_s=30, espera_s=8,
+                    comecou=lambda: None) -> np.ndarray:
     """Junta blocos de áudio do começo da fala até um silêncio. Vazio se ninguém falar."""
     antes, fala = [], []
     total = esperou = quieto = 0.0
@@ -35,6 +39,7 @@ def cortar_silencio(blocos, limiar=0.01, silencio_s=1.2, maximo_s=30, espera_s=8
                 if esperou >= espera_s:
                     break
                 continue
+            comecou()
             fala = list(antes)
             total = sum(len(b) for b in fala) / TAXA
         if total + duracao > maximo_s + 1e-9:
@@ -57,15 +62,15 @@ def _microfone(parar: threading.Event):
 
 
 class Transcritor:
-    def __init__(self, avisar=lambda texto: None):
-        self._modelo, self._avisar = None, avisar
+    def __init__(self, avisar=lambda texto: None, modelo="small"):
+        self._modelo, self._avisar, self._nome = None, avisar, modelo
 
     def __call__(self, audio: np.ndarray) -> str:
         if self._modelo is None:
             from faster_whisper import WhisperModel
 
             self._avisar("preparando a voz (na primeira vez demora)...")
-            self._modelo = WhisperModel("small", device="cpu", compute_type="int8",
+            self._modelo = WhisperModel(self._nome, device="cpu", compute_type="int8",
                                         download_root=str(pasta_dados() / "modelos"))
         trechos, _ = self._modelo.transcribe(audio, language="pt", hotwords="Simão", vad_filter=True)
         return " ".join(t.text.strip() for t in trechos).strip()
@@ -77,9 +82,13 @@ class Escuta(QObject):
     erro = Signal(str)
     estado = Signal(str)
 
-    def __init__(self, transcrever=None, microfone=_microfone):
+    def __init__(self, transcrever=None, microfone=_microfone, rapido=None):
         super().__init__()
         self._transcrever = transcrever or Transcritor(self.estado.emit)
+        # o chamado precisa de resposta rápida
+        self._rapido = rapido or transcrever or Transcritor(self.estado.emit, "base")
+        self.ouvindo = False  # há fala chegando agora
+        self.pensando = False  # transcrevendo
         self._microfone = microfone
         self._pedidos = queue.Queue()
         self._parar = threading.Event()
@@ -137,10 +146,17 @@ class Escuta(QObject):
             finally:
                 with self._trava:
                     self._no_botao = False
+                self.ouvindo = self.pensando = False
 
     def _uma_vez(self, botao: bool):
-        self.estado.emit("ouvindo você..." if botao else 'microfone aberto: diga "Simão"')
-        audio = cortar_silencio(self._microfone(self._parar), espera_s=8 if botao else 3600)
+        self.estado.emit("ouvindo você..." if botao else 'diga "Simão"')
+        self.ouvindo = botao
+
+        def comecou():
+            self.ouvindo = True
+
+        audio = cortar_silencio(self._microfone(self._parar), espera_s=8 if botao else 3600, comecou=comecou)
+        self.ouvindo = False
         if self._parar.is_set():
             self.estado.emit("pronto")
             return
@@ -149,9 +165,13 @@ class Escuta(QObject):
             return
         if botao:
             self.estado.emit("entendendo...")
-        texto = self._transcrever(audio)
+        self.pensando = True
+        texto = (self._transcrever if botao else self._rapido)(audio)
+        self.pensando = False
         if not botao:
-            texto = separar_chamado(texto)
+            ouvido, texto = texto, separar_chamado(texto)
+            if texto is None and ouvido:
+                self.estado.emit(f'ouvi "{ouvido[:40]}" (comece por "Simão")')
             if texto is None or self._parar.is_set():
                 return
         elif not texto:
