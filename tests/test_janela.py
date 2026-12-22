@@ -44,3 +44,32 @@ def test_link_clicado_e_repassado(app, tmp_path):
 
     janela.historico.anchorClicked.emit(QUrl("https://ex.com/a"))
     assert abertos == ["https://ex.com/a"]
+
+
+def test_tema_padrao_e_troca(app, tmp_path):
+    config = Config()
+    assert config.tema == "claro"
+    janela = JanelaPrincipal(ConversaFalsa(), config, Memoria(tmp_path))
+    claro = janela.styleSheet()
+    config.tema = "escuro"
+    janela.aplicar_tema()
+    assert janela.styleSheet() != claro and "#12141f" in janela.styleSheet()
+
+
+def test_configuracoes_salvam_o_tema(app, tmp_path):
+    from simao.ui.configuracoes import DialogoConfiguracoes
+
+    config, salvos = Config(), []
+    dialogo = DialogoConfiguracoes(config, Memoria(tmp_path), gravar=salvos.append)
+    dialogo.tema.setCurrentIndex(dialogo.tema.findData("escuro"))
+    dialogo.accept()
+    assert config.tema == "escuro" and salvos == [config]
+
+
+def test_atalho_de_noticias(app, tmp_path):
+    janela = JanelaPrincipal(ConversaFalsa(), Config(), Memoria(tmp_path))
+    respostas = []
+    janela.respondeu.connect(respostas.append)
+    janela.atalho_noticias.click()
+    esperar(app, lambda: respostas)
+    assert "notícias de hoje" in janela.historico.toPlainText()

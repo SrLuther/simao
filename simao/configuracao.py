@@ -15,6 +15,7 @@ class Config:
     chamado_ligado: bool = False
     iniciar_com_windows: bool = False
     memoria_ligada: bool = True
+    tema: str = "claro"  # "claro" | "escuro"
 
 
 def pasta_dados() -> Path:

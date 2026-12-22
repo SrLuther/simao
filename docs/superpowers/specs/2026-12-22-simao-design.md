@@ -31,6 +31,8 @@ Descontraído, animado e bem-humorado, sempre em português do Brasil. Em notíc
 - O Simão consegue ver o que está no navegador integrado. Quando você pede ("procure por isso e resuma"), ele faz a pesquisa no Google dentro do aplicativo e resume o que aparece.
 - Para ver a página, ele pode usar o texto e também uma captura de imagem da área do navegador (não da tela inteira do computador).
 
+- **Aparência:** tema claro ou escuro, escolhido nas configurações (começa no claro). Visual aprovado em `docs/visual/moderno.png`, com atalhos para notícias, resumir a página e pesquisar.
+
 ## Fora desta fase
 Para fases seguintes: tarefas no computador, sempre com confirmação, e outras integrações. Também ficam fora: guardar o histórico completo das conversas entre sessões (a memória guarda só o que for aprendido sobre você) e instalador.
 

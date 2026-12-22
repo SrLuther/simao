@@ -1,18 +1,19 @@
 """Janela principal."""
-import html
 import sys
 import threading
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPushButton,
-                               QSplitter, QTextBrowser, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPushButton,
+                               QSplitter, QVBoxLayout, QWidget)
 
 from ..conversa import Fala
 from ..ia import PROVEDORES
 from .configuracoes import DialogoConfiguracoes
+from .historico import Historico
+from .tema import cores, estilo
 
 _DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira",
          "sábado", "domingo"]
@@ -36,51 +37,84 @@ class JanelaPrincipal(QMainWindow):
         self.conversa, self.config, self.memoria = conversa, config, memoria
         self.setWindowTitle("Simão")
         self.setWindowIcon(QIcon(str(pasta_recursos() / "gato.ico")))
-        self.resize(1200, 760)
+        self.resize(1400, 820)
 
-        gato = QLabel()
-        gato.setPixmap(QPixmap(str(pasta_recursos() / "gato.png")).scaled(
-            96, 96, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        self.relogio = QLabel()
+        foto = QLabel()
+        foto.setPixmap(QPixmap(str(pasta_recursos() / "gato.png")).scaled(
+            150, 150, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        nome = QLabel("Simão")
+        nome.setObjectName("nome")
+        self.estado = QLabel("pronto")
         self.provedor = QLabel()
-        self.estado = QLabel()
-        informacoes = QVBoxLayout()
-        for rotulo in (self.relogio, self.provedor, self.estado):
-            informacoes.addWidget(rotulo)
-        engrenagem = QPushButton("Configurações")
-        engrenagem.clicked.connect(self.abrir_configuracoes)
+        self.hora = QLabel()
+        self.hora.setObjectName("hora")
+        self.relogio = QLabel()
+        for rotulo in (self.estado, self.provedor, self.relogio):
+            rotulo.setObjectName("suave")
+            rotulo.setWordWrap(True)
+
+        lateral = QFrame()
+        lateral.setObjectName("lateral")
+        lateral.setFixedWidth(210)
+        self.topo = QVBoxLayout(lateral)
+        self.topo.setContentsMargins(16, 24, 16, 20)
+        for widget in (foto, nome, self.estado, self.provedor):
+            self.topo.addWidget(widget, 0, Qt.AlignHCenter)
+        self.topo.addStretch(1)
+        self.topo.addWidget(self.hora, 0, Qt.AlignHCenter)
+        self.topo.addWidget(self.relogio, 0, Qt.AlignHCenter)
+        self.topo.addSpacing(16)
         self.alternar_navegador = QPushButton("Esconder navegador")
         self.alternar_navegador.hide()
         self.alternar_navegador.clicked.connect(
             lambda: self.mostrar_navegador(self.navegador.isHidden()))
-        self.topo = QHBoxLayout()
-        self.topo.addWidget(gato)
-        self.topo.addLayout(informacoes, 1)
-        self.topo.addWidget(self.alternar_navegador, 0, Qt.AlignTop)
-        self.topo.addWidget(engrenagem, 0, Qt.AlignTop)
+        engrenagem = QPushButton("Configurações")
+        engrenagem.clicked.connect(self.abrir_configuracoes)
+        self.topo.addWidget(self.alternar_navegador)
+        self.topo.addWidget(engrenagem)
 
-        self.historico = QTextBrowser()
-        self.historico.setOpenLinks(False)
+        self.historico = Historico()
         self.historico.anchorClicked.connect(lambda url: self.abrir_link.emit(url.toString()))
 
+        atalhos = QHBoxLayout()
+        self.atalho_noticias = QPushButton("Notícias de hoje")
+        self.atalho_noticias.clicked.connect(lambda: self.enviar("Quais as notícias de hoje?"))
+        self.atalho_resumir = QPushButton("Resumir esta página")
+        self.atalho_resumir.clicked.connect(lambda: self.enviar("Resuma esta página"))
+        self.atalho_pesquisar = QPushButton("Pesquisar")
+        self.atalho_pesquisar.clicked.connect(self._pesquisar)
+        for botao in (self.atalho_noticias, self.atalho_resumir, self.atalho_pesquisar):
+            atalhos.addWidget(botao)
+        atalhos.addStretch(1)
+
         self.campo = QLineEdit()
+        self.campo.setObjectName("campo")
         self.campo.setPlaceholderText("Escreva para o Simão...")
         self.campo.returnPressed.connect(self._enviar_campo)
         self.botao_enviar = QPushButton("Enviar")
+        self.botao_enviar.setObjectName("principal")
         self.botao_enviar.clicked.connect(self._enviar_campo)
         self.linha = QHBoxLayout()
         self.linha.addWidget(self.campo, 1)
         self.linha.addWidget(self.botao_enviar)
 
+        conversa_coluna = QVBoxLayout()
+        conversa_coluna.setContentsMargins(16, 16, 16, 16)
+        conversa_coluna.addWidget(self.historico, 1)
+        conversa_coluna.addLayout(atalhos)
+        conversa_coluna.addLayout(self.linha)
+
         esquerda = QWidget()
-        coluna = QVBoxLayout(esquerda)
-        coluna.addLayout(self.topo)
-        coluna.addWidget(self.historico, 1)
-        coluna.addLayout(self.linha)
+        lado_a_lado = QHBoxLayout(esquerda)
+        lado_a_lado.setContentsMargins(0, 0, 0, 0)
+        lado_a_lado.setSpacing(0)
+        lado_a_lado.addWidget(lateral)
+        lado_a_lado.addLayout(conversa_coluna, 1)
 
         self.painel_direito = QSplitter()
         self.painel_direito.addWidget(esquerda)
         self.setCentralWidget(self.painel_direito)
+        self.aplicar_tema()
 
         self.navegador = None
         self.respondeu.connect(self._mostrar_fala)
@@ -93,7 +127,7 @@ class JanelaPrincipal(QMainWindow):
     def por_navegador(self, navegador):
         self.navegador = navegador
         self.painel_direito.addWidget(navegador)
-        self.painel_direito.setSizes([500, 700])
+        self.painel_direito.setSizes([740, 660])
         self.alternar_navegador.show()
         self.abrir_link.connect(self._abrir_no_navegador)
 
@@ -106,11 +140,18 @@ class JanelaPrincipal(QMainWindow):
         self.navegador.abrir(url)
 
     def _tique(self):
-        self.relogio.setText(saudacao_relogio(datetime.now()))
+        data, hora = saudacao_relogio(datetime.now()).split(" · ")
+        self.hora.setText(hora)
+        self.relogio.setText(data.replace(", ", "\n"))
 
-    def _acrescentar(self, quem: str, texto: str, extra: str = ""):
-        corpo = html.escape(texto).replace("\n", "<br>")
-        self.historico.append(f"<p><b>{html.escape(quem)}:</b> {corpo}{extra}</p>")
+    def aplicar_tema(self):
+        self.setStyleSheet(estilo(self.config.tema))
+        self.historico.cor_link = cores(self.config.tema)["link"]
+
+    def _pesquisar(self):
+        if self.navegador:
+            self.mostrar_navegador()
+            self.navegador.endereco.setFocus()
 
     def _enviar_campo(self):
         texto = self.campo.text().strip()
@@ -124,21 +165,19 @@ class JanelaPrincipal(QMainWindow):
         self.ocupado = True
         self.botao_enviar.setEnabled(False)
         self.estado.setText("Pensando...")
-        self._acrescentar(self.config.nome_usuario or "Você", texto)
+        self.historico.acrescentar(self.config.nome_usuario or "Você", texto, do_usuario=True)
         threading.Thread(target=lambda: self.respondeu.emit(self.conversa.responder(texto)),
                          daemon=True).start()
 
     def _mostrar_fala(self, fala: Fala):
-        links = "".join(
-            f'<br>• <a href="{html.escape(QUrl(i.link).toString(QUrl.FullyEncoded), quote=True)}">'
-            f"{html.escape(i.titulo)}</a> {i.data}" for i in fala.links)
-        self._acrescentar("Simão", fala.texto, links)
+        self.historico.acrescentar("Simão", fala.texto, fala.links)
         if fala.provedor:
             self.provedor.setText(f"Usando: {PROVEDORES[fala.provedor]['nome']}")
-        self.estado.setText("")
+        self.estado.setText("pronto")
         self.botao_enviar.setEnabled(True)
         self.ocupado = False
 
     def abrir_configuracoes(self):
         if DialogoConfiguracoes(self.config, self.memoria, self).exec():
+            self.aplicar_tema()
             self.configurou.emit()
