@@ -117,6 +117,8 @@ class JanelaPrincipal(QMainWindow):
         self.aplicar_tema()
 
         self.navegador = None
+        self.voz = None
+        self.criar_atalho = None
         self.respondeu.connect(self._mostrar_fala)
         self.ocupado = False
         timer = QTimer(self)
@@ -130,6 +132,21 @@ class JanelaPrincipal(QMainWindow):
         self.painel_direito.setSizes([740, 660])
         self.alternar_navegador.show()
         self.abrir_link.connect(self._abrir_no_navegador)
+
+    def por_voz(self, controle):
+        self.voz = controle
+        self.botao_falar = QPushButton("🎤 Falar")
+        self.botao_falar.setObjectName("principal")
+        self.botao_falar.setToolTip("Falar com o Simão (Ctrl+Alt+S). Também interrompe a fala dele.")
+        self.botao_falar.clicked.connect(controle.apertar_botao)
+        self.linha.addWidget(self.botao_falar)
+        controle.pedido.connect(self.enviar)
+        controle.estado.connect(self.estado.setText)
+        controle.erro.connect(self._avisar)
+
+    def _avisar(self, texto: str):
+        self.estado.setText("pronto")
+        self.historico.acrescentar("Simão", texto)
 
     def mostrar_navegador(self, visivel: bool = True):
         self.navegador.setVisible(visivel)
@@ -171,6 +188,8 @@ class JanelaPrincipal(QMainWindow):
 
     def _mostrar_fala(self, fala: Fala):
         self.historico.acrescentar("Simão", fala.texto, fala.links)
+        if self.voz:
+            self.voz.falar(fala.texto)
         if fala.provedor:
             self.provedor.setText(f"Usando: {PROVEDORES[fala.provedor]['nome']}")
         self.estado.setText("pronto")
@@ -178,6 +197,8 @@ class JanelaPrincipal(QMainWindow):
         self.ocupado = False
 
     def abrir_configuracoes(self):
-        if DialogoConfiguracoes(self.config, self.memoria, self).exec():
+        vozes = self.voz.saida.nomes() if self.voz else ()
+        if DialogoConfiguracoes(self.config, self.memoria, self, vozes=vozes,
+                                atalho=self.criar_atalho).exec():
             self.aplicar_tema()
             self.configurou.emit()

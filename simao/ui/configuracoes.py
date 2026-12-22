@@ -8,7 +8,7 @@ from ..configuracao import Config, salvar
 
 
 class DialogoConfiguracoes(QDialog):
-    def __init__(self, config: Config, memoria, parent=None, gravar=salvar):
+    def __init__(self, config: Config, memoria, parent=None, gravar=salvar, vozes=(), atalho=None):
         super().__init__(parent)
         self.config, self.memoria, self._gravar = config, memoria, gravar
         self.setWindowTitle("Configurações do Simão")
@@ -25,6 +25,10 @@ class DialogoConfiguracoes(QDialog):
         self.tema.addItem("Claro", "claro")
         self.tema.addItem("Escuro", "escuro")
         self.tema.setCurrentIndex(self.tema.findData(config.tema))
+        self.voz = QComboBox()
+        for nome in vozes or [config.voz]:
+            self.voz.addItem(nome.replace("Microsoft ", ""), nome)
+        self.voz.setCurrentIndex(max(self.voz.findData(config.voz), 0))
         self.chamado = QCheckBox('Atender quando eu disser "Simão" (o microfone fica aberto)')
         self.chamado.setChecked(config.chamado_ligado)
         self.iniciar = QCheckBox("Iniciar junto com o Windows")
@@ -43,6 +47,11 @@ class DialogoConfiguracoes(QDialog):
         formulario.addRow("", aviso)
         formulario.addRow("Usar primeiro", self.preferido)
         formulario.addRow("Aparência", self.tema)
+        formulario.addRow("Voz do Simão", self.voz)
+        if atalho:
+            botao_atalho = QPushButton("Criar atalho na área de trabalho")
+            botao_atalho.clicked.connect(atalho)
+            formulario.addRow("", botao_atalho)
 
         self.fatos = QListWidget()
         botoes_memoria = QHBoxLayout()
@@ -111,5 +120,6 @@ class DialogoConfiguracoes(QDialog):
         c.iniciar_com_windows = self.iniciar.isChecked()
         c.memoria_ligada = self.lembrar.isChecked()
         c.tema = self.tema.currentData()
+        c.voz = self.voz.currentData()
         self._gravar(c)
         super().accept()
