@@ -160,8 +160,26 @@ def test_previsao_do_tempo(tmp_path):
 
     fontes = Fontes()
     pedidos = []
-    fontes.previsao = lambda cidade="": pedidos.append(cidade) or Previsao("Recife", 25, 29, 18, 40, "chuva")
+    fontes.previsao = lambda cidade="", dia=0: pedidos.append(cidade) or Previsao("Recife", 25, 29, 18, 40, "chuva")
     ia = IA({"acao": "tempo"})
     c, *_ = nova(tmp_path, ia, fontes, cidade="Olinda")
     assert "Recife" in c.responder("vai chover?").texto
     assert pedidos == ["Olinda"] and len(ia.chamadas) == 1
+
+
+@pytest.mark.parametrize("texto, do_modelo, dia", [
+    ("pré-visão do tempo pra manhã.", None, 1),  # como o microfone entendeu
+    ("vai chover amanhã?", 0, 1),
+    ("e depois de amanhã?", None, 2),
+    ("vai chover sábado?", 4, 4),
+    ("como está o tempo hoje de manhã?", None, 0),
+    ("vai chover?", "lixo", 0),
+])
+def test_previsao_do_dia_pedido(tmp_path, texto, do_modelo, dia):
+    from simao.tempo import Previsao
+
+    fontes, pedidos = Fontes(), []
+    fontes.previsao = lambda cidade="", dia=0: pedidos.append(dia) or Previsao("Recife", 25, 29, 18, 40, "chuva", dia)
+    c, *_ = nova(tmp_path, IA({"acao": "tempo", "dia": do_modelo}), fontes)
+    c.responder(texto)
+    assert pedidos == [dia]

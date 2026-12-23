@@ -30,10 +30,10 @@ class ErroFonte(Exception):
     pass
 
 
-def previsao(cidade: str = ""):
+def previsao(cidade: str = "", dia: int = 0):
     from .tempo import previsao as buscar  # tempo.py usa este módulo
 
-    return buscar(cidade)
+    return buscar(cidade, dia=dia)
 
 
 def _baixar(url: str) -> bytes:

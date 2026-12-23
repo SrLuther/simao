@@ -2,14 +2,13 @@
 import asyncio
 import threading
 import time
-from datetime import datetime
 
 from PySide6.QtCore import QObject, Signal
 
-from ..conversa import PENSADOR
+from ..conversa import PENSADOR, agora_por_extenso
 from ..fontes import ErroFonte
 from ..ia import ErroIA
-from ..tempo import frase
+from ..tempo import dia_pedido, frase
 from .transcricao import palavras
 
 MODELOS = ("gemini-4-live", "gemini-live-1")
@@ -35,7 +34,8 @@ def _declarar(nome, descricao, /, **campos):
 
 DECLARACOES = [
     _declarar("noticias", "Notícias de hoje", assunto="vazio para as principais"),
-    _declarar("previsao_do_tempo", "Previsão de hoje", cidade="vazio para a cidade atual"),
+    _declarar("previsao_do_tempo", "Previsão do tempo", cidade="vazio para a cidade atual",
+              dia="0 hoje, 1 amanhã, até 6"),
     _declarar("wikipedia", "Consultar um fato", assunto="o que consultar"),
     _declarar("pensar", "Passar pergunta difícil a um modelo mais forte", pergunta="a pergunta completa"),
     _declarar("pesquisar_google", "Pesquisar no Google, só se o usuário pedir", termo="a pesquisa"),
@@ -67,7 +67,8 @@ class Ferramentas:
                 self.links = itens
                 return "\n".join(f"{i.data} {i.titulo}: {i.trecho}" for i in itens) or "Nada encontrado."
             if nome == "previsao_do_tempo":
-                return frase(c.fontes.previsao(args.get("cidade") or c.config.cidade))
+                return frase(c.fontes.previsao(args.get("cidade") or c.config.cidade,
+                                               dia=dia_pedido("", args.get("dia"))))
             if nome == "pensar":
                 pedido = [{"role": "system", "content": PENSADOR.format(nome=c._nome())},
                           {"role": "user", "content": args.get("pergunta", "")}]
@@ -171,7 +172,7 @@ class ConversaViva(QObject):
     def _configuracao(self) -> dict:
         c = self.ferramentas.c
         lembrancas = c.memoria.para_prompt() if self.config.memoria_ligada else ""
-        sistema = INSTRUCAO.format(agora=datetime.now().strftime("%d/%m/%Y %H:%M"), nome=c._nome(),
+        sistema = INSTRUCAO.format(agora=agora_por_extenso(), nome=c._nome(),
                                    memoria=f"O que você sabe sobre o usuário:\n{lembrancas}" if lembrancas else "")
         sistema += "\nNomes e termos que o usuário usa: " + ", ".join(self.lista()) + "."
         return {"response_modalities": ["AUDIO"], "system_instruction": sistema,

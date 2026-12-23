@@ -11,6 +11,7 @@ from .arquivos import abrir_pelo_nome
 from .configuracao import Config, salvar as salvar_config
 from .fontes import ErroFonte, Item
 from .ia import ErroIA
+from .tempo import dia_pedido
 from .tempo import frase as frase_do_tempo
 
 SAUDACOES = [
@@ -39,8 +40,9 @@ acao:
   programação ou redação); deixe "resposta" vazia.
 - "noticias": notícias ou fatos recentes; "termo" é o assunto, vazio para as principais.
 - "wikipedia": fato geral que você precisa conferir; "termo" é o assunto.
-- "tempo": qualquer pergunta sobre tempo, chuva ou temperatura de hoje. "termo" é a cidade só se o
-  usuário disser uma; senão deixe vazio e nunca pergunte a cidade, porque o aplicativo já a descobre.
+- "tempo": qualquer pergunta sobre tempo, chuva ou temperatura, de hoje até daqui a 6 dias. "termo" é
+  a cidade só se o usuário disser uma; senão deixe vazio e nunca pergunte a cidade, porque o aplicativo
+  já a descobre. Acrescente "dia": 0 para hoje, 1 para amanhã, e assim por diante.
 - "google": somente quando o usuário pedir para procurar ou pesquisar; "termo" é a pesquisa.
 - "ver_pagina": o usuário fala da página aberta ou do que está na tela do navegador.
 - "abrir_pasta": o usuário pede para abrir uma pasta do computador; "termo" é o nome ou o caminho.
@@ -74,6 +76,14 @@ class Fala:
     texto: str
     links: list[Item] = field(default_factory=list)
     provedor: str = ""
+
+
+def agora_por_extenso() -> str:
+    """Com o dia da semana, para o modelo contar até "sábado"."""
+    agora = datetime.now()
+    semana = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira",
+              "sábado", "domingo")
+    return f"{semana[agora.weekday()]}, {agora:%d/%m/%Y %H:%M}"
 
 
 def _interpretar(texto: str) -> dict:
@@ -128,7 +138,7 @@ class Conversa:
             return Fala(self.sortear(SAUDACOES).format(nome=self._nome()))
         lembrancas = self.memoria.para_prompt() if self.config.memoria_ligada else ""
         sistema = {"role": "system", "content": INSTRUCAO.format(
-            agora=datetime.now().strftime("%d/%m/%Y %H:%M"), nome=self._nome(),
+            agora=agora_por_extenso(), nome=self._nome(),
             memoria=f"O que você sabe sobre o usuário:\n{lembrancas}" if lembrancas else "")}
         mensagens = [sistema, *self.historico, {"role": "user", "content": texto}]
         resposta = self.ia.perguntar(mensagens)
@@ -148,7 +158,8 @@ class Conversa:
             return Fala(self.abrir_pasta(termo), provedor=resposta.provedor)
 
         if acao == "tempo":
-            previsao = self.fontes.previsao(termo or self.config.cidade)
+            previsao = self.fontes.previsao(termo or self.config.cidade,
+                                            dia=dia_pedido(texto, dados.get("dia")))
             return Fala(frase_do_tempo(previsao), provedor=resposta.provedor)
 
         if acao == "pensar":

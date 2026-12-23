@@ -149,3 +149,17 @@ def test_parar_descarta_fala_atrasada(app):
     time.sleep(0.4)
     app.processEvents()
     assert tocados == []
+
+
+def test_previsao_de_amanha_na_conversa_ao_vivo():
+    from types import SimpleNamespace
+
+    from simao.tempo import Previsao
+    from simao.voz.vivo import Ferramentas
+
+    pedidos = []
+    fontes = SimpleNamespace(
+        previsao=lambda cidade="", dia=0: pedidos.append(dia) or Previsao("Recife", 25, 29, 18, 40, "chuva", dia))
+    c = SimpleNamespace(fontes=fontes, config=SimpleNamespace(cidade=""))
+    assert Ferramentas(c).executar("previsao_do_tempo", {"dia": "1"}).startswith("Amanhã")
+    assert pedidos == [1]
