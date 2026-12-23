@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from ..conversa import Fala
 from ..ia import PROVEDORES
+from .agenda import DialogoAgenda
 from .aro import CORES_ARO, Aro
 from .configuracoes import DialogoConfiguracoes
 from .historico import Historico
@@ -48,6 +49,7 @@ class JanelaPrincipal(QMainWindow):
     configurou = Signal()
     recado = Signal(str)
     chegou_previsao = Signal(object)
+    sincronizou = Signal(str)
 
     def __init__(self, conversa, config, memoria):
         super().__init__()
@@ -151,6 +153,7 @@ class JanelaPrincipal(QMainWindow):
         self.navegador = None
         self.voz = None
         self.viva = None
+        self.agenda = None
         self.cidade_detectada = ""
         self.mudo = False
         self.criar_atalho = None
@@ -214,6 +217,54 @@ class JanelaPrincipal(QMainWindow):
         viva.estado.connect(self.estado.setText)
         viva.erro.connect(self._avisar)
         viva.encerrou.connect(self._conversa_acabou)
+
+    def por_agenda(self, agenda):
+        self.agenda = agenda
+        self._lembretes: list[str] = []  # escritos, esperando a hora de falar
+        self._sincronia, self._primeira, self._problema = None, True, ""
+        botao = QPushButton("Agenda")
+        botao.clicked.connect(lambda: DialogoAgenda(agenda, self).exec())
+        self.topo.insertWidget(self.topo.indexOf(self.botao_silenciar), botao)
+        self.sincronizou.connect(self._sincronizou)
+        for intervalo, acao in ((1000, self.ver_agenda), (5 * 60 * 1000, self.sincronizar_agenda)):
+            relogio = QTimer(self)
+            relogio.timeout.connect(acao)
+            relogio.start(intervalo)
+        self.sincronizar_agenda()
+
+    def sincronizar_agenda(self):
+        """Fala com o Google fora da tela; sem Google ligado, não faz nada."""
+        if not self.agenda.google_ligado:
+            self._primeira = False
+        elif not (self._sincronia and self._sincronia.is_alive()):
+            self._sincronia = threading.Thread(
+                target=lambda: self.sincronizou.emit(self.agenda.sincronizar()), daemon=True)
+            self._sincronia.start()
+
+    def _sincronizou(self, problema: str):
+        self._primeira = False
+        if problema and problema != self._problema:
+            self.historico.acrescentar("Simão", problema)
+        self._problema = problema
+
+    def ver_agenda(self):
+        """Escreve o que venceu na hora; fala quando não for atropelar ninguém."""
+        if self._primeira and self._sincronia and self._sincronia.is_alive():
+            return  # o que foi apagado no Google com o aplicativo fechado não deve tocar
+        for compromisso in self.agenda.vencidos():
+            self._lembretes.append(self.agenda.lembrete(compromisso))
+            self.historico.acrescentar("Simão", self._lembretes[-1])
+        if not self.voz:
+            self._lembretes.clear()
+        elif self._lembretes and self._livre_para_falar():
+            self.voz.falar(" ".join(self._lembretes))
+            self._lembretes.clear()
+
+    def _livre_para_falar(self) -> bool:
+        saida, escuta = getattr(self.voz, "saida", None), getattr(self.voz, "escuta", None)
+        return not (self.ocupado or (self.viva and self.viva.ativa)
+                    or any(getattr(saida, a, False) for a in ("falando", "preparando"))
+                    or any(getattr(escuta, a, False) for a in ("ouvindo", "pensando", "ouvindo_botao")))
 
     def alternar_conversa(self):
         if self.viva.ativa:
@@ -359,6 +410,6 @@ class JanelaPrincipal(QMainWindow):
     def abrir_configuracoes(self):
         vozes = self.voz.saida.nomes() if self.voz else ()
         if DialogoConfiguracoes(self.config, self.memoria, self, vozes=vozes,
-                                atalho=self.criar_atalho).exec():
+                                atalho=self.criar_atalho, agenda=self.agenda).exec():
             self.aplicar_tema()
             self.configurou.emit()

@@ -166,7 +166,7 @@ def test_lembrete_na_hora_e_curto(tmp_path):
 
 
 def test_arquivo_estragado_nao_impede(tmp_path):
-    (tmp_path / "agenda.json").write_text('[{"id": "x"}, 3, {"id": "y", "texto": "t", "quando": "lixo"}]',
+    (tmp_path / "agenda.json").write_text('{"itens": [{"id": "x"}, 3, {"id": "y", "texto": "t", "quando": "lixo"}]}',
                                           encoding="utf-8")
     assert nova_agenda(tmp_path).listar() == []
     (tmp_path / "agenda.json").write_text("{quebrado", encoding="utf-8")

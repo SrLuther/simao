@@ -5,8 +5,10 @@ from PySide6.QtCore import QLibraryInfo, QStandardPaths, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication
 
 from . import tempo, windows
+from .agenda import Agenda
 from .configuracao import carregar, pasta_dados, salvar
 from .conversa import Conversa
+from .google_agenda import GoogleAgenda
 from .ia import ClienteIA
 from .memoria import Memoria
 from .ui.janela import JanelaPrincipal
@@ -45,7 +47,8 @@ def main():
     navegador = Navegador()
     janela.por_navegador(navegador)
     ponte = PonteNavegador(navegador, mostrar=janela.mostrar_navegador)
-    janela.conversa = Conversa(config, ClienteIA(config), memoria, ponte)
+    agenda = Agenda(pasta_dados(), google=GoogleAgenda(pasta_dados()))
+    janela.conversa = Conversa(config, ClienteIA(config), memoria, ponte, agenda=agenda)
     janela.conversa.avisar = janela.recado.emit
     def lista():
         return palavras(config, janela.cidade_detectada)
@@ -57,6 +60,7 @@ def main():
     viva = ConversaViva(config, Ferramentas(janela.conversa))
     viva.lista = lista
     janela.por_conversa_viva(viva)
+    janela.por_agenda(agenda)
     windows.registrar_tecla_global(app, janela._apertou_falar)
 
     instalado = getattr(sys, "frozen", False)  # só o .exe mexe no Windows
