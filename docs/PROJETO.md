@@ -30,7 +30,7 @@ A ideia é começar simples, usando inteligência artificial gratuita (Nvidia e 
 - **Silenciar** fecha o microfone.
 - Ele não se escuta: enquanto fala, o microfone é ignorado. Na conversa ao vivo há a opção de interromper falando, indicada só com fone.
 - Campo **"Palavras que ele deve acertar"** para nomes e lugares que o reconhecimento costuma errar.
-- Vozes naturais do Gemini, com a voz do Windows de reserva.
+- Vozes naturais do Gemini, com a voz do Windows de reserva. No plano gratuito, a voz natural das respostas tem cerca de **10 falas por dia por modelo** (são dois); depois disso ele usa a do Windows. A conversa ao vivo tem cota própria.
 
 ### O aro em volta do gato
 | Cor | Significado |

@@ -2,6 +2,7 @@
 import base64
 import io
 import threading
+import time
 import wave
 
 from PySide6.QtCore import QObject, Signal
@@ -10,12 +11,22 @@ MODELOS = ("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")
 VOZES = ["Puck", "Kore", "Charon", "Aoede", "Fenrir", "Leda", "Orus", "Zephyr", "Sulafat", "Achird"]
 
 
-def _sintetizar(texto: str, voz: str, chave: str) -> bytes:
-    from google import genai
+_sem_cota: dict[str, float] = {}  # modelo -> quando vale a pena tentar de novo
+_ESPERA_COTA_S = 3600
 
-    cliente = genai.Client(api_key=chave, http_options={"api_version": "v1beta", "timeout": 30000})
-    erro = None
+
+def _sintetizar(texto: str, voz: str, chave: str, criar=None) -> bytes:
+    if criar is None:
+        from google import genai
+
+        criar = genai.Client
+    # sem novas tentativas: a biblioteca esperaria as horas que o Google pedir, com o Simão mudo
+    cliente = criar(api_key=chave, http_options={"api_version": "v1beta", "timeout": 30000,
+                                                 "retry_options": {"attempts": 1}})
+    erro = RuntimeError("sem cota para a voz natural")
     for modelo in MODELOS:
+        if time.monotonic() < _sem_cota.get(modelo, 0):
+            continue
         try:
             r = cliente.interactions.create(
                 model=modelo,
@@ -25,7 +36,14 @@ def _sintetizar(texto: str, voz: str, chave: str) -> bytes:
             return base64.b64decode(r.output_audio.data)
         except Exception as e:  # cota ou modelo fora do ar: tenta o próximo
             erro = e
+            if getattr(e, "status_code", None) == 429:
+                _sem_cota[modelo] = time.monotonic() + _ESPERA_COTA_S
     raise erro
+
+
+def _prazo(texto: str) -> float:
+    """Quanto esperar pela voz natural antes de usar a do Windows; texto longo demora mais."""
+    return min(10 + len(texto) / 40, 30)
 
 
 def _tocar(audio: bytes, parar: threading.Event):
@@ -42,10 +60,10 @@ class VozNatural(QObject):
     terminou = Signal()
     _falhou = Signal(str, object)
 
-    def __init__(self, config, reserva, sintetizar=_sintetizar, tocar=_tocar):
+    def __init__(self, config, reserva, sintetizar=_sintetizar, tocar=_tocar, prazo=_prazo):
         super().__init__()
         self.config, self.reserva = config, reserva
-        self._sintetizar, self._tocar = sintetizar, tocar
+        self._sintetizar, self._tocar, self._prazo = sintetizar, tocar, prazo
         self._parar = threading.Event()
         self._tocando = self._preparando = None
         reserva.terminou.connect(self.terminou)
@@ -80,20 +98,42 @@ class VozNatural(QObject):
         voz = self.config.voz_natural
         self._preparando = parar
 
+        trava, dono = threading.Lock(), []
+
+        def assumir() -> bool:  # ou o áudio chega a tempo, ou a reserva fala; nunca os dois
+            with trava:
+                if dono or parar.is_set():
+                    return False
+                dono.append(True)
+                return True
+
+        def desistir():
+            if assumir():
+                self._preparando = None
+                self._falhou.emit(texto, parar)
+
+        limite = threading.Timer(self._prazo(texto), desistir)
+        limite.daemon = True
+
         def tarefa():
             try:
                 audio = self._sintetizar(texto, voz, chave)
-                if parar.is_set():
+                if not assumir():
                     return
+                limite.cancel()
                 self._preparando, self._tocando = None, parar
                 self._tocar(audio, parar)
                 self._tocando = None
                 if not parar.is_set():
                     self.terminou.emit()
             except Exception:
+                if not dono and not assumir():
+                    return
+                limite.cancel()
                 self._preparando = self._tocando = None
                 self._falhou.emit(texto, parar)
 
+        limite.start()
         threading.Thread(target=tarefa, daemon=True).start()
 
     def _usar_reserva(self, texto: str, parar: threading.Event):

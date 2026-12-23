@@ -34,7 +34,7 @@ Na conversa ao vivo ele não ouve enquanto fala; para interromper, use o botão 
 ## Voz
 Em Configurações, escreva em "Palavras que ele deve acertar" os nomes e lugares que você usa. O botão Falar transcreve no computador; se preferir, escolha o Google (o áudio é enviado). O chamado "Simão" é sempre no computador.
 **Conversar** abre a conversa ao vivo: fale à vontade. O áudio vai para o Google e, no plano gratuito, pode ser revisado por pessoas. Use fone. Encerra sozinha após 5 minutos de silêncio.
-As respostas escritas são lidas com a voz natural do Gemini; sem internet ou cota, com a voz do Windows.
+As respostas escritas são lidas com a voz natural do Gemini; sem internet ou cota, com a voz do Windows. A cota gratuita é pequena: cerca de 10 falas por dia por modelo, e são dois.
 
 Botão **Falar** ou Ctrl+Alt+S. O chamado "Simão" se liga nas configurações.
 
