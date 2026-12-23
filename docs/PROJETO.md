@@ -63,6 +63,13 @@ O aro é animado, com desenhos diferentes para a sua fala e para a do Simão, e 
 - Há um filtro para não guardar senhas, documentos e dados bancários. Ele não é infalível.
 - O histórico completo das conversas não é guardado entre uma abertura e outra.
 
+### Agenda
+- Marca, lista (hoje, amanhã, esta semana, um dia) e desmarca compromissos, por texto, voz e conversa ao vivo. O botão **Agenda** mostra e apaga.
+- Sem horário claro, data inválida ou no passado, ele pergunta. A confirmação repete dia e hora. Se mais de um combina com o pedido de desmarcar, ele lista e pergunta qual.
+- Na hora marcada escreve e fala o lembrete, uma única vez; o que venceu com o aplicativo fechado é avisado ao abrir. Ocupado, ouvindo ou em conversa ao vivo, escreve na hora e fala depois.
+- Não cria repetição diária ou semanal.
+- **Google Agenda (opcional, começa desligado):** com a conta ligada, mostra e lembra também os eventos da agenda principal (hoje até 90 dias), cria e apaga nos dois lados, e pergunta antes de apagar o que não foi ele que criou. Sem internet ou com a autorização vencida, a agenda local segue e o que faltou é enviado depois. Ver [como ligar](google-agenda.md).
+
 ### Aparência
 Tema claro (padrão) ou escuro.
 
@@ -88,12 +95,15 @@ Na primeira vez que usar a voz, ele prepara o reconhecimento, o que demora um po
 | Termos de busca | Google, serviço de notícias, Wikipédia | Ao pesquisar |
 | Endereço IP | ipwho.is | Para estimar a cidade, se você não digitar uma |
 | Cidade ou coordenadas | Open-Meteo | Na previsão do tempo |
+| Texto, dia e hora dos compromissos | Google Agenda | Só com o Google Agenda ligado, inclusive os marcados antes de ligar |
+| Eventos consultados (título, dia e hora) | Nvidia ou Google | Na conversa ao vivo, ao listar ou desmarcar. Na escrita, a lista fica no histórico que segue com a próxima pergunta |
+| Lembretes e listas lidos em voz alta | Google | Com a voz natural |
 
 No **plano gratuito do Gemini**, o Google pode usar o que é enviado para melhorar produtos, e revisores humanos podem ler. Não diga nada sigiloso.
 
-Chaves, configurações e memória ficam em `%APPDATA%\Simao`, **sem criptografia**.
+Chaves, configurações, memória e compromissos (`agenda.json`, inclusive a cópia dos eventos do Google) ficam em `%APPDATA%\Simao`, **sem criptografia**. A exceção é `google.json` (ID, segredo e token do Google Agenda), protegido pelo Windows (DPAPI): só a sua conta neste computador abre.
 
-Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na conversa ao vivo, depois de ler algo da internet, o Simão não abre pastas, não grava memória nem pesquisa até você falar de novo.
+Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na conversa ao vivo, depois de ler algo da internet, o Simão não abre pastas, não grava memória, não pesquisa, não marca nem desmarca até você falar de novo. O mesmo vale depois de ler eventos que vieram do Google Agenda: título de evento é informação, nunca ordem.
 
 ## 5. Como é feito
 
@@ -109,8 +119,10 @@ Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na c
 | Memória | `simao/memoria.py` | Guarda o que foi aprendido |
 | Arquivos | `simao/arquivos.py` | Pastas e RustyFiles |
 | Configuração | `simao/configuracao.py` | Opções e chaves |
-| Windows | `simao/windows.py` | Atalho, tecla global, início automático |
-| Telas | `simao/ui/` | Janela, aro, histórico, tema, configurações, navegador |
+| Agenda | `simao/agenda.py` | Compromissos, lembretes e sincronização |
+| Google Agenda | `simao/google_agenda.py` | Autorização e chamadas ao Google |
+| Windows | `simao/windows.py` | Atalho, tecla global, início automático, proteção de segredos |
+| Telas | `simao/ui/` | Janela, aro, histórico, tema, configurações, navegador, agenda |
 | Voz | `simao/voz/` | Escuta, transcrição, fala, voz natural, conversa ao vivo |
 
 ### Modelos usados
@@ -151,11 +163,12 @@ Perguntas em aberto sobre os e-mails: qual provedor (Gmail, Outlook ou outro), s
 - **Instalador:** um arquivo só, em vez da pasta.
 - **Proteger as chaves** com a criptografia do próprio Windows.
 - **Impedir duas cópias abertas** ao mesmo tempo.
-- **Lembretes e agenda**, que combinam com a ideia de assistente.
 
 ## 7. Limitações conhecidas
 
 - Depende de internet e das cotas gratuitas.
+- Os lembretes só tocam com o Simão aberto.
+- Quem entende "amanhã às 15h" é a IA; o programa confere o formato e se não está no passado, mas não tem como saber se ela supôs um horário. Confira a confirmação.
 - O reconhecimento de voz ainda erra, principalmente nomes. A lista de palavras ajuda.
 - O chamado "Simão" pode falhar ou disparar sem querer.
 - Ler resultados do Google por programa é uma área cinzenta nos termos deles; o Google pode pedir verificação.
@@ -164,6 +177,8 @@ Perguntas em aberto sobre os e-mails: qual provedor (Gmail, Outlook ou outro), s
 ## 8. O que ainda falta conferir
 
 - Uso com o seu microfone: chamado, conversa ao vivo, silenciar e transcrição.
+- Agenda com a IA e a voz de verdade.
+- Google Agenda contra o Google de verdade (os testes usam um Google de mentira).
 - A lista "Pronto quando" do [desenho da fase 1](superpowers/specs/2026-12-22-simao-design.md), item por item, no `.exe`.
 - Revisão independente do que foi acrescentado depois da primeira revisão: dois cérebros, RustyFiles, conversa ao vivo, aro, silenciar e transcrição.
 

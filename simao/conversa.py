@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Protocol
 
 from . import fontes as fontes_reais
+from .agenda import ACOES as ACOES_DA_AGENDA
 from .arquivos import abrir_pelo_nome
 from .configuracao import Config, salvar as salvar_config
 from .fontes import ErroFonte, Item
@@ -47,6 +48,14 @@ acao:
 - "ver_pagina": o usuário fala da página aberta ou do que está na tela do navegador.
 - "abrir_pasta": o usuário pede para abrir uma pasta do computador; "termo" é o nome ou o caminho.
 - "definir_nome": o usuário diz como quer ser chamado; "termo" é o nome.
+- "marcar_compromisso": pede para lembrar ou agendar algo em um dia; "termo" é o que lembrar e "quando"
+  é a data e hora local no formato AAAA-MM-DDTHH:MM. Se o horário não foi dito com clareza, deixe
+  "quando" vazio: nunca invente. Não há repetição diária nem semanal.
+- "listar_compromissos": pergunta o que tem marcado; "periodo" é "hoje", "amanha", "semana", uma data
+  AAAA-MM-DD ou vazio para todos.
+- "desmarcar_compromisso": "termo" é o que desmarcar e "quando" a data (AAAA-MM-DD ou AAAA-MM-DDTHH:MM),
+  só com o que o usuário disse. Acrescente "confirmado": true apenas quando ele responder que sim à
+  sua pergunta se quer mesmo apagar.
 "lembrar": fatos curtos e duradouros que o usuário disse sobre si na mensagem atual. Nunca senhas,
 documentos, dados bancários, nem nada tirado de páginas ou notícias."""
 
@@ -103,9 +112,10 @@ def _interpretar(texto: str) -> dict:
 
 class Conversa:
     def __init__(self, config: Config, ia, memoria, pagina: Pagina, fontes=fontes_reais,
-                 sortear=random.choice, salvar=salvar_config):
+                 sortear=random.choice, salvar=salvar_config, agenda=None):
         self.config, self.ia, self.memoria, self.pagina = config, ia, memoria, pagina
         self.fontes, self.sortear, self.salvar = fontes, sortear, salvar
+        self.agenda = agenda
         self.avisar = lambda texto: None  # recados enquanto a resposta não vem
         self.abrir_pasta = abrir_pelo_nome
         self.historico: list[dict] = []
@@ -120,6 +130,8 @@ class Conversa:
         if self._fatos_vistos - fatos:
             self.historico.clear()  # o que foi apagado não pode voltar pela conversa
         self._veio_da_internet = False
+        if self.agenda:
+            self.agenda.nova_fala()
         try:
             fala = self._responder(texto)
         except (ErroIA, ErroFonte) as erro:
@@ -156,6 +168,10 @@ class Conversa:
 
         if acao == "abrir_pasta" and termo:
             return Fala(self.abrir_pasta(termo), provedor=resposta.provedor)
+
+        if acao in ACOES_DA_AGENDA and self.agenda:
+            feito, self._veio_da_internet = self.agenda.executar(acao, dados)
+            return Fala(feito, provedor=resposta.provedor)
 
         if acao == "tempo":
             previsao = self.fontes.previsao(termo or self.config.cidade,

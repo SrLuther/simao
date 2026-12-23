@@ -11,12 +11,14 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
 from .. import __version__, arquivos
 from ..configuracao import Config, salvar
 from ..voz.natural import VOZES
+from .agenda import DialogoGoogle
 
 
 class DialogoConfiguracoes(QDialog):
     baixou = Signal(object)
 
-    def __init__(self, config: Config, memoria, parent=None, gravar=salvar, vozes=(), atalho=None):
+    def __init__(self, config: Config, memoria, parent=None, gravar=salvar, vozes=(), atalho=None,
+                 agenda=None):
         super().__init__(parent)
         self.config, self.memoria, self._gravar = config, memoria, gravar
         self.setWindowTitle("Configurações do Simão")
@@ -87,6 +89,10 @@ class DialogoConfiguracoes(QDialog):
         formulario.addRow("Gerenciador de arquivos", self.estado_arquivos)
         formulario.addRow("", self.instalar)
         self._ver_arquivos()
+        if agenda and agenda.google:
+            botao_google = QPushButton("Google Agenda: conectar ou desconectar")
+            botao_google.clicked.connect(lambda: DialogoGoogle(agenda, self).exec())
+            formulario.addRow("Agenda", botao_google)
 
         self.fatos = QListWidget()
         botoes_memoria = QHBoxLayout()

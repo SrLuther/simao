@@ -20,7 +20,13 @@ Nunca mande a chave por conversa ou e-mail.
 - No botão Falar e no chamado, a voz é transcrita no computador. O áudio só vai para o Google na conversa ao vivo, ou se você o escolher para transcrever. Nada é gravado em disco.
 - Com a chave do Gemini, o texto das respostas vai para o Google para gerar a voz natural.
 - A previsão do tempo usa o seu endereço IP (ipwho.is) para estimar a cidade, a não ser que você digite uma.
-- Chaves e memória ficam em `%APPDATA%\Simao`, sem criptografia.
+- Chaves, memória e compromissos ficam em `%APPDATA%\Simao`, sem criptografia.
+- Se você ligar o Google Agenda, os compromissos vão para o Google, e a ligação fica protegida pelo Windows. Os eventos que o Simão lista podem seguir para a Nvidia ou o Gemini.
+
+## Agenda
+Diga ou escreva "me lembra de ligar para a Ana amanhã às 15h", "o que tenho hoje?", "o que tenho esta semana?" ou "desmarca a ligação para a Ana". Sem horário claro, ele pergunta. O botão **Agenda** mostra tudo e apaga.
+Na hora marcada ele escreve e fala o lembrete, uma vez; se o Simão estava fechado, avisa ao abrir. Não há repetição diária ou semanal.
+Para ligar ao **Google Agenda** (opcional), siga [docs/google-agenda.md](docs/google-agenda.md).
 
 ## Arquivos
 Diga "abra a pasta Downloads". Se o [RustyFiles](https://github.com/gelenmedya/rustyfiles) estiver instalado, abre nele. Dá para instalá-lo em Configurações; o instalador dele ainda não é assinado.

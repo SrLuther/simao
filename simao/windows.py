@@ -49,3 +49,31 @@ def criar_atalho(exe: str, area_de_trabalho: Path) -> Path:
     if not QFile.link(exe, str(atalho)):
         raise OSError("não foi possível criar o atalho")
     return atalho
+
+
+class _Blob(ctypes.Structure):
+    _fields_ = [("tamanho", wintypes.DWORD), ("dados", ctypes.POINTER(ctypes.c_char))]
+
+
+def _dpapi(funcao: str, dados: bytes) -> bytes:
+    """Cifra do próprio Windows, presa à conta do usuário neste computador."""
+    crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    copia = ctypes.create_string_buffer(dados, len(dados))
+    entrada = _Blob(len(dados), ctypes.cast(copia, ctypes.POINTER(ctypes.c_char)))
+    saida = _Blob()
+    if not getattr(crypt32, funcao)(ctypes.byref(entrada), None, None, None, None, 1, ctypes.byref(saida)):
+        raise ctypes.WinError(ctypes.get_last_error())  # 1: nunca abrir janela
+    try:
+        return ctypes.string_at(saida.dados, saida.tamanho)
+    finally:
+        kernel32.LocalFree(saida.dados)
+
+
+def proteger(dados: bytes) -> bytes:
+    return _dpapi("CryptProtectData", dados)
+
+
+def desproteger(dados: bytes) -> bytes:
+    return _dpapi("CryptUnprotectData", dados)
