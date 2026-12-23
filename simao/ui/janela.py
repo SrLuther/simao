@@ -6,8 +6,17 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPushButton,
-                               QSplitter, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QPushButton,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..conversa import Fala
 from ..ia import PROVEDORES
@@ -196,7 +205,10 @@ class JanelaPrincipal(QMainWindow):
         self.botao_conversar.setToolTip("Conversa ao vivo. O áudio do microfone vai para o Google.")
         self.botao_conversar.clicked.connect(self.alternar_conversa)
         self.linha.addWidget(self.botao_conversar)
-        nome = lambda: self.config.nome_usuario or "Você"
+
+        def nome():
+            return self.config.nome_usuario or "Você"
+
         viva.ouviu.connect(lambda t: self.historico.acrescentar(nome(), t, do_usuario=True))
         viva.falou.connect(lambda t, links: self.historico.acrescentar("Simão", t, links))
         viva.estado.connect(self.estado.setText)
@@ -288,7 +300,7 @@ class JanelaPrincipal(QMainWindow):
         def tarefa():
             try:
                 self.chegou_previsao.emit(buscar(self.config.cidade))
-            except Exception:
+            except Exception:  # noqa: BLE001 - qualquer falha vira "previsão indisponível"
                 self.chegou_previsao.emit(None)
 
         threading.Thread(target=tarefa, daemon=True).start()
