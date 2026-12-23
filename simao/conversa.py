@@ -36,7 +36,7 @@ Suas respostas são lidas em voz alta: seja breve, sem tabelas, sem emojis e sem
 Agora: {agora}. Nome do usuário: {nome}.
 {memoria}
 Responda sempre com um único objeto JSON:
-{{"acao": "...", "termo": "", "resposta": "", "lembrar": []}}
+{{"acao": "...", "termo": "", "quando": "", "periodo": "", "resposta": "", "lembrar": []}}
 acao:
 - "responder": conversa comum; escreva em "resposta".
 - "pensar": perguntas difíceis (cálculos, análises, comparações, planos, explicações longas,
@@ -60,6 +60,8 @@ acao:
 - "desmarcar_compromisso": "termo" é o que desmarcar e "quando" a data (AAAA-MM-DD ou AAAA-MM-DDTHH:MM),
   só com o que o usuário disse. Acrescente "confirmado": true apenas quando ele responder que sim à
   sua pergunta se quer mesmo apagar.
+Só a ação marca ou desmarca: nunca use "responder" para dizer que marcou ou desmarcou. Para desmarcar,
+use "desmarcar_compromisso" mesmo sem a data; o aplicativo procura pelo nome.
 "lembrar": fatos curtos e duradouros que o usuário disse sobre si na mensagem atual. Nunca senhas,
 documentos, dados bancários, nem nada tirado de páginas ou notícias."""
 
@@ -160,7 +162,9 @@ class Conversa:
         mensagens = [sistema, *self.historico, {"role": "user", "content": texto}]
         resposta = self.ia.perguntar(mensagens)
         dados = _interpretar(resposta.texto)
-        if self.config.memoria_ligada and isinstance(dados.get("lembrar"), list):
+        # o que vai para a agenda não é um fato sobre a pessoa
+        if (self.config.memoria_ligada and dados.get("acao") not in ACOES_DA_AGENDA
+                and isinstance(dados.get("lembrar"), list)):
             for fato in dados["lembrar"]:
                 if isinstance(fato, str):
                     self.memoria.adicionar(fato)

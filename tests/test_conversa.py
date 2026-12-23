@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -183,3 +184,21 @@ def test_previsao_do_dia_pedido(tmp_path, texto, do_modelo, dia):
     c, *_ = nova(tmp_path, IA({"acao": "tempo", "dia": do_modelo}), fontes)
     c.responder(texto)
     assert pedidos == [dia]
+
+
+def test_o_formato_mostrado_ao_modelo_tem_os_campos_da_agenda(tmp_path):
+    # sem o campo no formato, o modelo real nunca mandava a data, e a agenda perguntava sem parar
+    ia = IA({"resposta": "ok"})
+    c, *_ = nova(tmp_path, ia)
+    c.responder("me lembra amanhã às 7h")
+    instrucao = ia.chamadas[0][0][0]["content"]
+    formato = next(linha for linha in instrucao.splitlines() if linha.startswith('{"acao"'))
+    assert '"quando"' in formato and '"periodo"' in formato
+
+
+def test_compromisso_nao_vira_memoria(tmp_path):
+    ia = IA({"acao": "marcar_compromisso", "termo": "cabelo", "lembrar": ["cabelo"]})
+    c, _, memoria, _ = nova(tmp_path, ia)
+    c.agenda = SimpleNamespace(executar=lambda acao, dados: ("Marcado.", False), nova_fala=lambda: None)
+    c.responder("marca cabelo")
+    assert memoria.listar() == []

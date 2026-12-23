@@ -106,6 +106,7 @@ class PonteNavegador(QObject):
 
     def captura_png(self) -> bytes:
         def tarefa(entregar):
+            self.mostrar()  # escondido atrás da agenda, a imagem sairia vazia
             dados = QByteArray()
             buffer = QBuffer(dados)
             buffer.open(QIODevice.WriteOnly)

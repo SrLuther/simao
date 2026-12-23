@@ -1,4 +1,4 @@
-"""Janelas da agenda: ver e apagar compromissos; conectar o Google Agenda."""
+"""Telas da agenda: ver e apagar compromissos; conectar o Google Agenda."""
 import threading
 
 from PySide6.QtCore import Qt, Signal
@@ -12,39 +12,44 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QVBoxLayout,
+    QWidget,
 )
 
 from ..google_agenda import ErroGoogle
 
 
-class DialogoAgenda(QDialog):
+class PainelAgenda(QWidget):
+    """Os compromissos, ao lado da conversa."""
+
     def __init__(self, agenda, parent=None):
         super().__init__(parent)
         self.agenda = agenda
-        self.setWindowTitle("Agenda")
-        self.resize(560, 420)
+        self._mostrados = None
         self.vazia = QLabel("Nenhum compromisso marcado.")
         self.lista = QListWidget()
         self.lista.setWordWrap(True)
-        apagar, fechar = QPushButton("Apagar"), QPushButton("Fechar")
+        apagar = QPushButton("Apagar")
         apagar.clicked.connect(self.apagar)
-        fechar.clicked.connect(self.reject)
         botoes = QHBoxLayout()
         botoes.addWidget(apagar)
         botoes.addStretch(1)
-        botoes.addWidget(fechar)
         corpo = QVBoxLayout(self)
         corpo.addWidget(self.vazia)
         corpo.addWidget(self.lista, 1)
         corpo.addLayout(botoes)
-        self._listar()
+        self.atualizar()
 
-    def _listar(self):
+    def atualizar(self):
+        """Refaz a lista só quando algo mudou, para não perder o item selecionado."""
+        itens = [(c.id, self.agenda.descrever(c) + (" (Google)" if c.de_fora else "")
+                  + (" (já avisado)" if c.avisado else "")) for c in self.agenda.listar()]
+        if itens == self._mostrados:
+            return
+        self._mostrados = itens
         self.lista.clear()
-        for c in self.agenda.listar():
-            marcas = (" (Google)" if c.de_fora else "") + (" (já avisado)" if c.avisado else "")
-            item = QListWidgetItem(self.agenda.descrever(c) + marcas)
-            item.setData(Qt.UserRole, c.id)
+        for id, texto in itens:
+            item = QListWidgetItem(texto)
+            item.setData(Qt.UserRole, id)
             self.lista.addItem(item)
         self.vazia.setVisible(not self.lista.count())
 
@@ -58,7 +63,7 @@ class DialogoAgenda(QDialog):
             if QMessageBox.question(self, "Agenda", pergunta) != QMessageBox.Yes:
                 return
         self.agenda.apagar(id)
-        self._listar()
+        self.atualizar()
         threading.Thread(target=self.agenda.sincronizar, daemon=True).start()
 
 

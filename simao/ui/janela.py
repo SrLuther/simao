@@ -14,13 +14,14 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QSplitter,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from ..conversa import Fala
 from ..ia import PROVEDORES
-from .agenda import DialogoAgenda
+from .agenda import PainelAgenda
 from .aro import CORES_ARO, Aro
 from .configuracoes import DialogoConfiguracoes
 from .historico import Historico
@@ -94,10 +95,10 @@ class JanelaPrincipal(QMainWindow):
         self.topo.addWidget(self.hora, 0, Qt.AlignHCenter)
         self.topo.addWidget(self.relogio, 0, Qt.AlignHCenter)
         self.topo.addSpacing(16)
-        self.alternar_navegador = QPushButton("Esconder navegador")
+        self.alternar_navegador = QPushButton("Esconder painel")
         self.alternar_navegador.hide()
         self.alternar_navegador.clicked.connect(
-            lambda: self.mostrar_navegador(self.navegador.isHidden()))
+            lambda: self.mostrar_painel(self.painel.isHidden()))
         engrenagem = QPushButton("Configurações")
         engrenagem.clicked.connect(self.abrir_configuracoes)
         self.botao_silenciar = QPushButton("🔇 Silenciar")
@@ -152,6 +153,8 @@ class JanelaPrincipal(QMainWindow):
 
         self.chegou_previsao.connect(self.mostrar_previsao)
         self.navegador = None
+        self.painel = None
+        self.painel_agenda = None
         self.voz = None
         self.viva = None
         self.agenda = None
@@ -175,10 +178,31 @@ class JanelaPrincipal(QMainWindow):
 
     def por_navegador(self, navegador):
         self.navegador = navegador
-        self.painel_direito.addWidget(navegador)
-        self.painel_direito.setSizes([740, 660])
-        self.alternar_navegador.show()
+        self._por_vista("Navegador", navegador)
         self.abrir_link.connect(self._abrir_no_navegador)
+
+    def _por_vista(self, nome: str, tela: QWidget):
+        """O lado direito alterna entre telas, com um botão para cada uma."""
+        if not self.painel:
+            self.painel = QWidget()
+            self.vistas = QStackedWidget()
+            self._abas = QHBoxLayout()
+            self._abas.addStretch(1)
+            coluna = QVBoxLayout(self.painel)
+            coluna.setContentsMargins(8, 8, 8, 8)
+            coluna.addLayout(self._abas)
+            coluna.addWidget(self.vistas, 1)
+            self.painel_direito.addWidget(self.painel)
+            self.painel_direito.setSizes([740, 660])
+            self.alternar_navegador.show()
+        botao = QPushButton(nome)
+        botao.setCheckable(True)
+        botao.setAutoExclusive(True)
+        botao.clicked.connect(lambda: self.vistas.setCurrentWidget(tela))
+        self.vistas.addWidget(tela)
+        self.vistas.currentChanged.connect(lambda: botao.setChecked(self.vistas.currentWidget() is tela))
+        botao.setChecked(self.vistas.currentWidget() is tela)
+        self._abas.insertWidget(self._abas.count() - 1, botao)
 
     def por_voz(self, controle):
         self.voz = controle
@@ -230,8 +254,10 @@ class JanelaPrincipal(QMainWindow):
         self._lembretes: list[str] = []  # escritos, esperando a hora de falar
         self._sincronia, self._primeira, self._problema = None, True, ""
         botao = QPushButton("Agenda")
-        botao.clicked.connect(lambda: DialogoAgenda(agenda, self).exec())
+        botao.clicked.connect(self.mostrar_agenda)
         self.topo.insertWidget(self.topo.indexOf(self.botao_silenciar), botao)
+        self.painel_agenda = PainelAgenda(agenda)
+        self._por_vista("Agenda", self.painel_agenda)
         self.sincronizou.connect(self._sincronizou)
         for intervalo, acao in ((1000, self.ver_agenda), (5 * 60 * 1000, self.sincronizar_agenda)):
             relogio = QTimer(self)
@@ -258,6 +284,7 @@ class JanelaPrincipal(QMainWindow):
         """Escreve o que venceu na hora; fala quando não for atropelar ninguém."""
         if self._primeira and self._sincronia and self._sincronia.is_alive():
             return  # o que foi apagado no Google com o aplicativo fechado não deve tocar
+        self.painel_agenda.atualizar()
         for compromisso in self.agenda.vencidos():
             self._lembretes.append(self.agenda.lembrete(compromisso))
             self.historico.acrescentar("Simão", self._lembretes[-1])
@@ -312,9 +339,18 @@ class JanelaPrincipal(QMainWindow):
         self.estado.setText("pronto")
         self.historico.acrescentar("Simão", texto)
 
-    def mostrar_navegador(self, visivel: bool = True):
-        self.navegador.setVisible(visivel)
-        self.alternar_navegador.setText("Esconder navegador" if visivel else "Mostrar navegador")
+    def mostrar_painel(self, visivel: bool = True):
+        self.painel.setVisible(visivel)
+        self.alternar_navegador.setText("Esconder painel" if visivel else "Mostrar painel")
+
+    def mostrar_navegador(self):
+        self.vistas.setCurrentWidget(self.navegador)
+        self.mostrar_painel()
+
+    def mostrar_agenda(self):
+        self.painel_agenda.atualizar()
+        self.vistas.setCurrentWidget(self.painel_agenda)
+        self.mostrar_painel()
 
     def _abrir_no_navegador(self, url: str):
         self.mostrar_navegador()

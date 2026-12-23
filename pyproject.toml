@@ -1,6 +1,6 @@
 [project]
 name = "simao"
-version = "0.5.0"
+version = "0.6.0"
 requires-python = ">=3.12"
 dependencies = ["PySide6", "requests", "feedparser", "faster-whisper", "sounddevice", "numpy", "google-genai"]
 

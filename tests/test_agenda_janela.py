@@ -2,13 +2,13 @@ from datetime import datetime
 from types import SimpleNamespace as NS
 
 import pytest
-from PySide6.QtWidgets import QMessageBox, QPushButton
+from PySide6.QtWidgets import QMessageBox, QPushButton, QWidget
 
 from simao.agenda import Agenda
 from simao.configuracao import Config
 from simao.google_agenda import ErroGoogle
 from simao.memoria import Memoria
-from simao.ui.agenda import DialogoAgenda, DialogoGoogle
+from simao.ui.agenda import DialogoGoogle, PainelAgenda
 from simao.ui.configuracoes import DialogoConfiguracoes
 from simao.ui.janela import JanelaPrincipal
 from tests.test_agenda import Relogio
@@ -87,12 +87,12 @@ def test_problema_do_google_aparece_uma_vez(app, tmp_path):
     assert janela.historico.toPlainText().count("Sem conexão") == 1
 
 
-def test_janela_da_agenda_ve_e_apaga(app, tmp_path, monkeypatch):
+def test_painel_da_agenda_ve_e_apaga(app, tmp_path, monkeypatch):
     google = GoogleFalso()
     google.evento("g1", "reunião", AMANHA)
     agenda = Agenda(tmp_path, agora=Relogio(), google=google)
     agenda.marcar("dentista", "2026-12-24T09:00")
-    dialogo = DialogoAgenda(agenda)
+    dialogo = PainelAgenda(agenda)
     textos = [dialogo.lista.item(i).text() for i in range(dialogo.lista.count())]
     assert "reunião" in textos[0] and "(Google)" in textos[0] and "dentista" in textos[1]
     assert "(Google)" not in textos[1]
@@ -165,3 +165,47 @@ def test_falha_inesperada_na_sincronizacao_nao_cala_os_lembretes(app, tmp_path):
     relogio.agora = datetime(2026, 12, 22, 11, 0)
     janela.ver_agenda()
     assert lembretes(janela) == 1
+
+
+def com_painel(app, tmp_path):
+    janela, agenda, relogio = montar(app, tmp_path)
+    navegador = QWidget()
+    navegador.abrir = lambda url: None
+    janela.por_navegador(navegador)
+    janela.por_agenda(agenda)
+    return janela, agenda, navegador
+
+
+def botao(janela, texto, marcavel=True):
+    [achado] = [b for b in janela.findChildren(QPushButton) if b.text() == texto and b.isCheckable() == marcavel]
+    return achado
+
+
+def test_painel_troca_entre_navegador_e_agenda(app, tmp_path):
+    janela, _, navegador = com_painel(app, tmp_path)
+    assert janela.vistas.currentWidget() is navegador and botao(janela, "Navegador").isChecked()
+    botao(janela, "Agenda").click()
+    assert janela.vistas.currentWidget() is janela.painel_agenda and not botao(janela, "Navegador").isChecked()
+    janela.mostrar_navegador()  # uma pesquisa ou um link traz o navegador de volta
+    assert janela.vistas.currentWidget() is navegador and botao(janela, "Navegador").isChecked()
+
+
+def test_botao_da_lateral_abre_a_agenda_no_painel_escondido(app, tmp_path):
+    janela, *_ = com_painel(app, tmp_path)
+    janela.alternar_navegador.click()
+    assert janela.painel.isHidden()
+    botao(janela, "Agenda", marcavel=False).click()
+    assert not janela.painel.isHidden() and janela.vistas.currentWidget() is janela.painel_agenda
+    janela.alternar_navegador.click()
+    assert janela.painel.isHidden()
+
+
+def test_agenda_do_painel_se_atualiza_sozinha(app, tmp_path):
+    janela, agenda, _ = com_painel(app, tmp_path)
+    botao(janela, "Agenda").click()
+    agenda.marcar("dentista", "2026-12-24T09:00")
+    janela.ver_agenda()
+    assert "dentista" in janela.painel_agenda.lista.item(0).text()
+    janela.painel_agenda.lista.setCurrentRow(0)
+    janela.ver_agenda()  # sem mudança, a seleção fica
+    assert janela.painel_agenda.lista.currentRow() == 0

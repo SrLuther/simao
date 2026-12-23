@@ -1,6 +1,6 @@
 # Simão: documentação do projeto
 
-Situação em 22/12/2026, versão 0.5.0. O que mudou em cada versão está no [registro de mudanças](../CHANGELOG.md).
+Situação em 22/12/2026, versão 0.6.0. O que mudou em cada versão está no [registro de mudanças](../CHANGELOG.md).
 
 ## 1. O que é
 

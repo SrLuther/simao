@@ -4,6 +4,14 @@ Numeração `MAIOR.MENOR.CORREÇÃO`: o número do meio sobe quando entra funç�
 conserto. Enquanto a primeira fase não for conferida por inteiro, o primeiro número fica em 0; a 1.0.0 é
 a primeira versão aprovada. As versões 0.1.0 a 0.3.0 foram numeradas depois, a partir do histórico.
 
+## [0.6.0] - 22/12/2026
+### Novo
+- A agenda aparece ao lado da conversa, com os botões Navegador e Agenda para alternar.
+
+### Corrigido
+- A agenda perguntava o dia e a hora sem parar, mesmo depois de informados.
+- O que era marcado na agenda também ia parar na memória sobre o usuário.
+
 ## [0.5.0] - 22/12/2026
 ### Novo
 - Agenda: marcar, consultar e desmarcar por texto ou voz, com aviso na hora, e o botão Agenda.

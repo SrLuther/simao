@@ -22,6 +22,7 @@ QLineEdit, QComboBox, QListWidget { background: $cartao; border: 1px solid $bord
 QLineEdit#campo { border-radius: 21px; padding: 11px 18px; }
 QPushButton { background: $cartao; border: 1px solid $borda; border-radius: 15px; padding: 7px 14px; }
 QPushButton:hover { border-color: #7c5cff; }
+QPushButton:checked { background: $degrade; color: white; border: none; }
 QPushButton#principal { background: $degrade; color: white; border: none; border-radius: 18px; padding: 10px 20px; }
 QPushButton#principal:disabled { background: $borda; color: $suave; }
 QScrollArea { border: none; }
