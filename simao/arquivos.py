@@ -47,26 +47,32 @@ def _baixar(url: str) -> bytes:
     return r.content
 
 
-def baixar_instalador(pasta: Path, consultar=_consultar, baixar=_baixar) -> Path:
+def baixar_lancamento(pasta: Path, consultar, baixar, programa: str, nome: str, endereco: str,
+                      falha=ErroArquivos) -> Path:
+    """O instalador do último lançamento no GitHub, conferido pelo SHA-256 publicado."""
     try:
-        arquivo = next(a for a in consultar()["assets"] if a["name"] == _NOME)
+        arquivo = next(a for a in consultar()["assets"] if a["name"] == nome)
         url, digest = arquivo["browser_download_url"], arquivo.get("digest") or ""
-        if not url.startswith(_ENDERECO) or not digest.startswith("sha256:"):
-            raise ErroArquivos("O lançamento não tem como ser conferido. Não baixei nada.")
+        if not url.startswith(endereco) or not digest.startswith("sha256:"):
+            raise falha("O lançamento não tem como ser conferido. Não baixei nada.")
         conteudo = baixar(url)
     except (requests.RequestException, OSError, KeyError, StopIteration, ValueError) as erro:
-        raise ErroArquivos("Não consegui baixar o RustyFiles. Tente mais tarde.") from erro
+        raise falha(f"Não consegui baixar o {programa}. Tente mais tarde.") from erro
     if hashlib.sha256(conteudo).hexdigest() != digest.removeprefix("sha256:"):
-        raise ErroArquivos("O arquivo baixado não confere com o publicado. Descartei.")
-    caminho = Path(pasta) / _NOME
+        raise falha("O arquivo baixado não confere com o publicado. Descartei.")
+    caminho = Path(pasta) / nome
     try:
         caminho.write_bytes(conteudo)
         # marca de "veio da internet", para o Windows avisar como avisaria num download comum
         with open(f"{caminho}:Zone.Identifier", "w") as marca:
             marca.write("[ZoneTransfer]\nZoneId=3\n")
     except OSError as erro:
-        raise ErroArquivos("O Windows não deixou salvar o instalador (pode ser o antivírus).") from erro
+        raise falha("O Windows não deixou salvar o instalador (pode ser o antivírus).") from erro
     return caminho
+
+
+def baixar_instalador(pasta: Path, consultar=_consultar, baixar=_baixar) -> Path:
+    return baixar_lancamento(pasta, consultar, baixar, "RustyFiles", _NOME, _ENDERECO)
 
 
 def _simples(texto: str) -> str:

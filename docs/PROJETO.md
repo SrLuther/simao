@@ -54,8 +54,28 @@ O aro é animado, com desenhos diferentes para a sua fala e para a do Simão, e 
 ### No computador
 - Abre pastas, por exemplo "abra a pasta Downloads", no [RustyFiles](https://github.com/gelenmedya/rustyfiles) ou no Explorador de Arquivos. Não move nem apaga nada.
 - Pode instalar o RustyFiles pelas configurações (o instalador dele ainda não é assinado).
+- **Acesso remoto** pelo [TailRemote](https://github.com/LewisOrton/tailremote): ver e controlar o PC pelo navegador, via Tailscale. Por texto ou voz: ligar, desligar e perguntar se está ligado (ver abaixo).
 - Atalho na área de trabalho e opção de iniciar com o Windows.
 - Hora e data locais na janela.
+
+### Acesso remoto
+
+- **Ligar** exige sempre um clique em "Sim, ligar" numa caixa na tela, que começa em "Não" (e vale "não" depois de 2 minutos). A fala ou o modelo sozinhos não ligam. Na conversa por texto, o pedido precisa mencionar o acesso remoto; na conversa ao vivo, fica bloqueado depois de ler algo da internet. O Simão nunca liga sozinho nem ao iniciar.
+- **Desligar** não pede confirmação. O Windows pode pedir permissão de administrador se o TailRemote estiver instalado como serviço.
+- **Só Tailscale:** recusa se o Tailscale não estiver instalado e conectado, sem certificados HTTPS, ou se a "Rede direta" do TailRemote estiver ligada. Se depois de ligar ele não tiver o endereço seguro ou abrir a rede local, o Simão desliga.
+- **Aviso** vermelho na janela enquanto estiver ligado, mesmo que ligado por fora. A cada 5 segundos ele olha a porta local 17581; o endereço é relido uma vez por minuto.
+- **Instalação:** em Configurações; baixa só do lançamento oficial no GitHub, confere o SHA-256 e marca como arquivo da internet. Recusa instalar sem o Tailscale conectado.
+
+#### Riscos (conferidos no código-fonte da versão 2.4.0)
+
+| Risco | Detalhe |
+|---|---|
+| Controle total sem senha | No modo Tailscale, qualquer aparelho da rede (inclusive de máquinas compartilhadas) entra, limitado só pelas regras (ACLs) do Tailscale. Proteja a conta do Tailscale com verificação em duas etapas. |
+| Liga sozinho | O instalador vem com "Permitir desbloqueio remoto" marcado: cria um serviço que já inicia e volta a cada boot. Sem o serviço, a primeira abertura o coloca para iniciar com o Windows. "Desligar" pelo Simão não desfaz essas opções. |
+| Rede local | Se o TailRemote for aberto sem o Tailscale instalado, liga a "Rede direta" (HTTP sem criptografia). O Simão recusa ligar assim, mas não controla o que for aberto por fora. |
+| Rota que sobra | A publicação `tailscale serve` na porta 7443 continua configurada depois de desligar. Outro programa que passasse a usar a porta local 17581 ficaria visível na rede Tailscale. |
+| Programa de terceiro | O SHA-256 garante que o arquivo é o publicado, não que seja seguro. Instala como administrador, cria regra no firewall e tem atualizador próprio. |
+| Endereço na conversa | O endereço (nome da máquina e da rede) vai no histórico para a Nvidia ou o Google, e é lido em voz alta. |
 
 ### Memória
 - Guarda fatos curtos sobre você e usa para ajustar a conversa.
@@ -88,12 +108,13 @@ Na primeira vez que usar a voz, ele prepara o reconhecimento, o que demora um po
 | Termos de busca | Google, serviço de notícias, Wikipédia | Ao pesquisar |
 | Endereço IP | ipwho.is | Para estimar a cidade, se você não digitar uma |
 | Cidade ou coordenadas | Open-Meteo | Na previsão do tempo |
+| Tela, som, teclado e arquivos do computador | Aparelho que se conectar, pela rede Tailscale | Só com o acesso remoto ligado |
 
 No **plano gratuito do Gemini**, o Google pode usar o que é enviado para melhorar produtos, e revisores humanos podem ler. Não diga nada sigiloso.
 
 Chaves, configurações e memória ficam em `%APPDATA%\Simao`, **sem criptografia**.
 
-Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na conversa ao vivo, depois de ler algo da internet, o Simão não abre pastas, não grava memória nem pesquisa até você falar de novo.
+Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na conversa ao vivo, depois de ler algo da internet, o Simão não abre pastas, não grava memória, não pesquisa nem liga o acesso remoto até você falar de novo.
 
 ## 5. Como é feito
 
@@ -108,6 +129,7 @@ Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na c
 | Tempo | `simao/tempo.py` | Previsão e localização |
 | Memória | `simao/memoria.py` | Guarda o que foi aprendido |
 | Arquivos | `simao/arquivos.py` | Pastas e RustyFiles |
+| Acesso remoto | `simao/remoto.py` | Instalar, ligar, desligar e consultar o TailRemote |
 | Configuração | `simao/configuracao.py` | Opções e chaves |
 | Windows | `simao/windows.py` | Atalho, tecla global, início automático |
 | Telas | `simao/ui/` | Janela, aro, histórico, tema, configurações, navegador |
@@ -166,6 +188,8 @@ Perguntas em aberto sobre os e-mails: qual provedor (Gmail, Outlook ou outro), s
 - Uso com o seu microfone: chamado, conversa ao vivo, silenciar e transcrição.
 - A lista "Pronto quando" do [desenho da fase 1](superpowers/specs/2026-12-22-simao-design.md), item por item, no `.exe`.
 - Revisão independente do que foi acrescentado depois da primeira revisão: dois cérebros, RustyFiles, conversa ao vivo, aro, silenciar e transcrição.
+
+- Acesso remoto com o TailRemote e o Tailscale de verdade: instalar, ligar, conectar pelo celular, desligar (com e sem o serviço) e o aviso na janela. Só foi testado com programas simulados.
 
 ## Outros documentos
 

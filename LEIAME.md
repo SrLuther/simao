@@ -25,6 +25,15 @@ Nunca mande a chave por conversa ou e-mail.
 ## Arquivos
 Diga "abra a pasta Downloads". Se o [RustyFiles](https://github.com/gelenmedya/rustyfiles) estiver instalado, abre nele. Dá para instalá-lo em Configurações; o instalador dele ainda não é assinado.
 
+## Acesso remoto
+Com o [TailRemote](https://github.com/LewisOrton/tailremote) e o [Tailscale](https://tailscale.com) dá para ver e controlar o PC pelo navegador do celular. Diga "ligar o acesso remoto", "desligar o acesso remoto" ou "o acesso remoto está ligado?". Ligar sempre pede um clique em **Sim, ligar** na tela, e um aviso vermelho fica na janela enquanto estiver ligado.
+
+**Antes de instalar (em Configurações), saiba:**
+- É programa de terceiro e dá controle total do computador. Quem está na sua rede Tailscale (inclusive quem você compartilhou a máquina) entra sem senha.
+- No instalador, **desmarque "Permitir desbloqueio remoto e controle UAC"**. Marcada, que é o padrão, o acesso liga já na instalação e a cada início do Windows.
+- Depois de aberto, ele pode voltar sozinho com o Windows: desative **Iniciar com o Windows** no painel dele.
+- É preciso o Tailscale conectado, com MagicDNS e certificados HTTPS ativados em https://login.tailscale.com/admin/dns. O Simão recusa o modo de rede local.
+
 ## Cores do aro
 Azul: ouvindo. Amarelo: pensando. Verde: falando. Laranja: em repouso, esperando "Simão". Vermelho: só escuta pelo botão. Cinza: microfone silenciado.
 
