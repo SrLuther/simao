@@ -1,0 +1,177 @@
+# Simão: documentação do projeto
+
+Situação em 22/12/2026.
+
+## 1. O que é
+
+O Simão é um assistente pessoal no estilo Jarvis, com a cara de um gato preto, feito como **aplicativo para Windows**. Ele conversa por texto e por voz, em português do Brasil, busca notícias e informações atualizadas, tem um navegador próprio e lembra o que aprende sobre quem usa.
+
+A ideia é começar simples, usando inteligência artificial gratuita (Nvidia e Google Gemini), e crescer quando houver investimento.
+
+**Jeito dele:** descontraído, animado e bem-humorado. Em notícias graves, fica sério.
+
+**Estágio atual:** primeira fase construída e em uso para testes. Funciona, mas ainda não passou por uma conferência final de todos os critérios (ver a seção 8).
+
+## 2. O que ele faz hoje
+
+### Conversa
+- Responde por texto ou por voz.
+- **Dois cérebros:** um modelo rápido conversa; nas perguntas pesadas (cálculos, análises, planos, redação) ele avisa que vai pensar e passa para um modelo mais forte.
+- Saudação variada, com o seu nome, ao ouvir ou ler "Olá, Simão".
+- Você escolhe como quer ser chamado.
+
+### Voz
+| Forma de falar | Como funciona |
+|---|---|
+| Botão **Falar** ou Ctrl+Alt+S | Ouve um pedido, transcreve e responde em voz alta. Apertar enquanto ele fala interrompe. |
+| Chamado **"Simão"** (opcional, começa desligado) | O microfone fica aberto esperando o nome. |
+| Botão **Conversar** | Conversa ao vivo, como uma ligação, com voz natural. Encerra após 5 minutos de silêncio. |
+
+- **Silenciar** fecha o microfone.
+- Ele não se escuta: enquanto fala, o microfone é ignorado. Na conversa ao vivo há a opção de interromper falando, indicada só com fone.
+- Campo **"Palavras que ele deve acertar"** para nomes e lugares que o reconhecimento costuma errar.
+- Vozes naturais do Gemini, com a voz do Windows de reserva.
+
+### O aro em volta do gato
+| Cor | Significado |
+|---|---|
+| Azul | Ouvindo você |
+| Verde | Falando |
+| Amarelo | Pensando |
+| Laranja | Em repouso, esperando "Simão" |
+| Vermelho | Só escuta pelo botão |
+| Cinza | Microfone silenciado |
+
+O aro é animado, com desenhos diferentes para a sua fala e para a do Simão, e há um texto dizendo o estado.
+
+### Informação e internet
+- **Notícias:** Google Notícias e Agência Brasil, resumidas, com links e datas.
+- **Consulta de fatos:** Wikipédia em português.
+- **Previsão do tempo:** hoje, amanhã e até daqui a 6 dias, para a cidade detectada ou informada. O painel mostra o dia de hoje.
+- **Navegador integrado:** pesquisa no Google, resume a página aberta e consegue olhar a imagem da área do navegador (não a tela inteira do computador).
+- Ele só pesquisa no Google quando você pede, ou quando as notícias e a Wikipédia não trazem resultado.
+
+### No computador
+- Abre pastas, por exemplo "abra a pasta Downloads", no [RustyFiles](https://github.com/gelenmedya/rustyfiles) ou no Explorador de Arquivos. Não move nem apaga nada.
+- Pode instalar o RustyFiles pelas configurações (o instalador dele ainda não é assinado).
+- Atalho na área de trabalho e opção de iniciar com o Windows.
+- Hora e data locais na janela.
+
+### Memória
+- Guarda fatos curtos sobre você e usa para ajustar a conversa.
+- Você pode ver, corrigir, apagar ou desligar.
+- Há um filtro para não guardar senhas, documentos e dados bancários. Ele não é infalível.
+- O histórico completo das conversas não é guardado entre uma abertura e outra.
+
+### Aparência
+Tema claro (padrão) ou escuro.
+
+## 3. Como usar
+
+1. Abra `dist\Simao\Simao.exe` (ou o atalho "Simão"). A pasta `dist\Simao`, com cerca de 860 MB, precisa ficar inteira no lugar.
+2. Em **Configurações**, cole ao menos uma chave gratuita:
+   - Nvidia: https://build.nvidia.com
+   - Gemini: https://aistudio.google.com/apikey
+3. A voz natural e a conversa ao vivo precisam da chave do Gemini.
+
+Na primeira vez que usar a voz, ele prepara o reconhecimento, o que demora um pouco. Nunca mande as chaves por conversa ou e-mail.
+
+## 4. Para onde vão os seus dados
+
+| O quê | Para onde | Quando |
+|---|---|---|
+| Perguntas, memória usada na resposta, texto ou imagem de página pedida | Nvidia ou Google | Sempre que ele responde com IA |
+| Texto das respostas | Google | Para gerar a voz natural, mesmo que a resposta tenha vindo da Nvidia |
+| Áudio da conversa ao vivo | Google | Só durante o **Conversar** |
+| Áudio do botão **Falar** | Fica no computador | A não ser que você escolha o Google para transcrever |
+| Áudio do chamado "Simão" | Fica no computador | Sempre; o texto do pedido segue para a IA |
+| Termos de busca | Google, serviço de notícias, Wikipédia | Ao pesquisar |
+| Endereço IP | ipwho.is | Para estimar a cidade, se você não digitar uma |
+| Cidade ou coordenadas | Open-Meteo | Na previsão do tempo |
+
+No **plano gratuito do Gemini**, o Google pode usar o que é enviado para melhorar produtos, e revisores humanos podem ler. Não diga nada sigiloso.
+
+Chaves, configurações e memória ficam em `%APPDATA%\Simao`, **sem criptografia**.
+
+Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na conversa ao vivo, depois de ler algo da internet, o Simão não abre pastas, não grava memória nem pesquisa até você falar de novo.
+
+## 5. Como é feito
+
+**Python 3.12** com **PySide6** (janela e navegador), empacotado em `.exe` com PyInstaller.
+
+| Parte | Arquivo | Função |
+|---|---|---|
+| Partida | `simao/__main__.py` | Liga as partes |
+| Conversa | `simao/conversa.py` | Decide o que fazer e monta a resposta |
+| IA | `simao/ia.py` | Fala com Nvidia e Gemini; troca quando um falha |
+| Notícias e Wikipédia | `simao/fontes.py` | Busca as informações |
+| Tempo | `simao/tempo.py` | Previsão e localização |
+| Memória | `simao/memoria.py` | Guarda o que foi aprendido |
+| Arquivos | `simao/arquivos.py` | Pastas e RustyFiles |
+| Configuração | `simao/configuracao.py` | Opções e chaves |
+| Windows | `simao/windows.py` | Atalho, tecla global, início automático |
+| Telas | `simao/ui/` | Janela, aro, histórico, tema, configurações, navegador |
+| Voz | `simao/voz/` | Escuta, transcrição, fala, voz natural, conversa ao vivo |
+
+### Modelos usados
+
+| Uso | Nvidia | Gemini |
+|---|---|---|
+| Conversa rápida | nemotron-3-nano-omni-30b | gemini-flash-lite-latest |
+| Perguntas pesadas | nemotron-3-ultra-550b | gemini-flash-latest |
+| Imagens | nemotron-3.5-super-vl-120b | gemini-flash-lite-latest |
+| Conversa ao vivo | não há | gemini-4-live, gemini-live-1 |
+| Voz natural | não há | gemini-3.8-flash-lite-tts, gemini-3.8-flash-tts |
+
+A transcrição no computador usa o `faster-whisper` (modelo "small" no botão, "base" no chamado). Serviços gratuitos mudam: se um modelo sair do ar, é preciso trocar o nome.
+
+### Para quem for mexer no código
+
+```
+.venv\Scripts\python -m pytest
+.venv\Scripts\pyinstaller simao.spec
+```
+
+O código está num repositório git local, na ramificação `fase-1`, sem cópia na internet.
+
+## 6. O que pretendemos criar
+
+### Já decidido ou conversado
+| Item | Situação |
+|---|---|
+| **Tarefas no computador**, sempre pedindo confirmação antes de ações delicadas | Próxima grande fase. Ainda não desenhada. Hoje ele só abre pastas. |
+| **Resumo de e-mails:** vincular contas e resumir, em horário escolhido, o que chegou no dia | Só registrado, sem previsão. Ver [ideias futuras](ideias-futuras.md). |
+| **Integrações maiores** | Ideia geral, sem itens definidos. |
+| **Crescer com investimento** | A parte de IA é separada do resto, para poder trocar por modelos melhores ou pagos. |
+
+Perguntas em aberto sobre os e-mails: qual provedor (Gmail, Outlook ou outro), se ele só lê (proposta) e o que fazer se o aplicativo estiver fechado na hora marcada.
+
+### Sugestões do Claude, ainda não aprovadas
+- **Cópia do código na internet** (repositório privado): hoje, se o disco falhar, perde-se o projeto.
+- **Instalador:** um arquivo só, em vez da pasta.
+- **Proteger as chaves** com a criptografia do próprio Windows.
+- **Impedir duas cópias abertas** ao mesmo tempo.
+- **Lembretes e agenda**, que combinam com a ideia de assistente.
+
+## 7. Limitações conhecidas
+
+- Depende de internet e das cotas gratuitas.
+- O reconhecimento de voz ainda erra, principalmente nomes. A lista de palavras ajuda.
+- O chamado "Simão" pode falhar ou disparar sem querer.
+- Ler resultados do Google por programa é uma área cinzenta nos termos deles; o Google pode pedir verificação.
+- Outras melhorias menores estão em [pendências](pendencias.md).
+
+## 8. O que ainda falta conferir
+
+- Uso com o seu microfone: chamado, conversa ao vivo, silenciar e transcrição.
+- A lista "Pronto quando" do [desenho da fase 1](superpowers/specs/2026-12-22-simao-design.md), item por item, no `.exe`.
+- Revisão independente do que foi acrescentado depois da primeira revisão: dois cérebros, RustyFiles, conversa ao vivo, aro, silenciar e transcrição.
+
+## Outros documentos
+
+- [LEIAME](../LEIAME.md): guia rápido.
+- [Desenho da fase 1](superpowers/specs/2026-12-22-simao-design.md)
+- [Plano de construção](superpowers/plans/2026-12-22-simao-fase-1.md)
+- [Ideias futuras](ideias-futuras.md)
+- [Pendências](pendencias.md)
+- `docs/visual/`: imagens do visual aprovado.

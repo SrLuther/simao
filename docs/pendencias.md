@@ -16,7 +16,7 @@ Código na ramificação `fase-1` do repositório local.
 - Arquivo de configuração com formato errado (mas JSON válido) é descartado sem cópia de segurança.
 - Chave do Gemini inválida pode aparecer como "erro 400" em vez de "chave recusada".
 - No navegador, "Voltar" não funciona após link que abriria nova aba; sites podem pedir para abrir outros programas.
-- Previsão do tempo só tenta de novo depois de uma hora se a internet falhar; "amanhã" é respondido com a de hoje.
+- Previsão do tempo só tenta de novo depois de uma hora se a internet falhar.
 - O aviso de microfone aberto divide espaço com "Pensando...".
 - Erro no microfone desliga o chamado sem atualizar as configurações.
 - Nada impede abrir duas cópias do Simão.

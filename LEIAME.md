@@ -2,6 +2,8 @@
 
 Assistente pessoal com cara de gato preto, para Windows.
 
+Documentação completa: [docs/PROJETO.md](docs/PROJETO.md).
+
 ## Como abrir
 Abra `dist\Simao\Simao.exe` uma vez. Ele cria o atalho "Simão" na área de trabalho.
 A pasta `dist\Simao` precisa ficar inteira no lugar.
@@ -15,7 +17,8 @@ Nunca mande a chave por conversa ou e-mail.
 
 ## Privacidade
 - O que você pergunta vai para a Nvidia ou o Google (Gemini). No plano gratuito do Gemini, revisores humanos podem ler.
-- A sua voz é transcrita no computador; o áudio não é enviado nem gravado.
+- No botão Falar e no chamado, a voz é transcrita no computador. O áudio só vai para o Google na conversa ao vivo, ou se você o escolher para transcrever. Nada é gravado em disco.
+- Com a chave do Gemini, o texto das respostas vai para o Google para gerar a voz natural.
 - A previsão do tempo usa o seu endereço IP (ipwho.is) para estimar a cidade, a não ser que você digite uma.
 - Chaves e memória ficam em `%APPDATA%\Simao`, sem criptografia.
 
