@@ -2,7 +2,7 @@
 
 Assistente pessoal com cara de gato preto, para Windows.
 
-Documentação completa: [docs/PROJETO.md](docs/PROJETO.md).
+Documentação completa: [docs/PROJETO.md](docs/PROJETO.md). Mudanças por versão: [CHANGELOG.md](CHANGELOG.md).
 
 ## Como abrir
 Abra `dist\Simao\Simao.exe` uma vez. Ele cria o atalho "Simão" na área de trabalho.
@@ -40,3 +40,5 @@ Botão **Falar** ou Ctrl+Alt+S. O chamado "Simão" se liga nas configurações.
 
 ## Para quem for mexer no código
 `.venv\Scripts\python -m pytest` e `.venv\Scripts\pyinstaller simao.spec`.
+
+Ao lançar uma versão: mude o número em `simao/__init__.py` e `pyproject.toml`, descreva no `CHANGELOG.md`, salve no git e marque com `git tag vX.Y.Z`.

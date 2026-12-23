@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout)
 
-from .. import arquivos
+from .. import __version__, arquivos
 from ..configuracao import Config, salvar
 from ..voz.natural import VOZES
 
@@ -109,6 +109,9 @@ class DialogoConfiguracoes(QDialog):
         self.corpo.addWidget(QLabel("O que o Simão lembra de você:"))
         self.corpo.addWidget(self.fatos)
         self.corpo.addLayout(botoes_memoria)
+        versao = QLabel(f"Simão, versão {__version__}")
+        versao.setObjectName("suave")
+        self.corpo.addWidget(versao)
         self.corpo.addWidget(caixa)
         self._listar()
 
