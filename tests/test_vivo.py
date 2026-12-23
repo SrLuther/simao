@@ -3,7 +3,7 @@ import time
 from types import SimpleNamespace as NS
 
 from simao.configuracao import Config
-from simao.fontes import ErroFonte, Item
+from simao.fontes import Item
 from simao.voz.natural import VozNatural
 from simao.voz.vivo import Alto, ConversaViva, Ferramentas
 from tests.test_conversa import IA, Fontes, Pagina, nova

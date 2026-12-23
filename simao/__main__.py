@@ -57,6 +57,7 @@ def main():
     controle = ControleVoz(saida, Escuta(
         lista=lista, envolver=lambda local: TranscritorGoogle(config, local, lista)))
     janela.por_voz(controle)
+    janela.por_remoto(janela.conversa.remoto)
     viva = ConversaViva(config, Ferramentas(janela.conversa))
     viva.lista = lista
     janela.por_conversa_viva(viva)

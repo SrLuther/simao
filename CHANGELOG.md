@@ -4,6 +4,15 @@ Numeração `MAIOR.MENOR.CORREÇÃO`: o número do meio sobe quando entra funç�
 conserto. Enquanto a primeira fase não for conferida por inteiro, o primeiro número fica em 0; a 1.0.0 é
 a primeira versão aprovada. As versões 0.1.0 a 0.3.0 foram numeradas depois, a partir do histórico.
 
+## [0.5.0] - 22/12/2026
+### Novo
+- Agenda: marcar, consultar e desmarcar por texto ou voz, com aviso na hora, e o botão Agenda.
+- Ligação opcional com o Google Agenda (passo a passo em `docs/google-agenda.md`).
+- Acesso remoto pelo TailRemote: instalar em Configurações; ligar (sempre com confirmação na tela), desligar e
+  consultar por texto ou voz, só pelo Tailscale.
+
+A ligação com o Google e o TailRemote ainda não foram testados de verdade, só com respostas simuladas.
+
 ## [0.4.0] - 22/12/2026
 ### Novo
 - Previsão do tempo de amanhã e dos próximos dias.

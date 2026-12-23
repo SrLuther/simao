@@ -44,6 +44,9 @@ DECLARACOES = [
     _declarar("pesquisar_google", "Pesquisar no Google, só se o usuário pedir", termo="a pesquisa"),
     _declarar("ler_pagina", "Ler a página aberta no navegador do Simão"),
     _declarar("abrir_pasta", "Abrir uma pasta do computador", nome="nome ou caminho da pasta"),
+    _declarar("ligar_acesso_remoto", "Ligar o acesso remoto a este computador; só se o usuário pedir"),
+    _declarar("desligar_acesso_remoto", "Desligar o acesso remoto"),
+    _declarar("estado_acesso_remoto", "Dizer se o acesso remoto está ligado e o endereço"),
     _declarar("lembrar", "Guardar um fato duradouro que o usuário disse sobre si", fato="o fato"),
     _declarar("marcar_compromisso", "Marcar um compromisso ou lembrete (sem repetição)",
               termo="o que lembrar", quando="AAAA-MM-DDTHH:MM local; vazio se o horário não foi dito"),
@@ -53,7 +56,8 @@ DECLARACOES = [
               quando="AAAA-MM-DD ou AAAA-MM-DDTHH:MM, se o usuário disse",
               confirmado="true só depois de o usuário responder que quer mesmo apagar"),
 ]
-_AGEM = {"abrir_pasta", "lembrar", "pesquisar_google", "marcar_compromisso", "desmarcar_compromisso"}
+_AGEM = {"abrir_pasta", "lembrar", "pesquisar_google", "marcar_compromisso", "desmarcar_compromisso",
+         "ligar_acesso_remoto"}
 
 
 class Ferramentas:
@@ -97,6 +101,8 @@ class Ferramentas:
                 return texto or "A página está vazia."
             if nome == "abrir_pasta":
                 return c.abrir_pasta(args.get("nome", ""))
+            if nome.endswith("_acesso_remoto"):
+                return c.remoto.pedir(nome.removesuffix("_acesso_remoto"))
             if nome == "lembrar":
                 if c.config.memoria_ligada:
                     c.memoria.adicionar(args.get("fato", ""))

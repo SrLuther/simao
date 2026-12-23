@@ -1,11 +1,11 @@
 import base64
 
+import numpy as np
 import requests
 
 from simao.configuracao import Config
 from simao.voz.transcricao import TranscritorGoogle, palavras
 from tests.test_silencio_e_eco import viva_de
-import numpy as np
 
 AUDIO = np.zeros(1600, dtype=np.float32)
 

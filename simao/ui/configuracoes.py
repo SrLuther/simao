@@ -4,11 +4,25 @@ import tempfile
 import threading
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-                               QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout)
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+)
 
 from .. import __version__, arquivos
+from .. import remoto as acesso_remoto
 from ..configuracao import Config, salvar
 from ..voz.natural import VOZES
 from .agenda import DialogoGoogle
@@ -16,11 +30,13 @@ from .agenda import DialogoGoogle
 
 class DialogoConfiguracoes(QDialog):
     baixou = Signal(object)
+    baixou_remoto = Signal(object)
 
     def __init__(self, config: Config, memoria, parent=None, gravar=salvar, vozes=(), atalho=None,
-                 agenda=None):
+                 agenda=None, remoto=None):
         super().__init__(parent)
         self.config, self.memoria, self._gravar = config, memoria, gravar
+        self.remoto = remoto or acesso_remoto.Remoto()
         self.setWindowTitle("Configurações do Simão")
         self.resize(520, 560)
 
@@ -65,6 +81,12 @@ class DialogoConfiguracoes(QDialog):
         self.instalar.clicked.connect(self._instalar)
         self.baixou.connect(self._baixou)
 
+        self.estado_remoto = QLabel()
+        self.estado_remoto.setWordWrap(True)
+        self.instalar_remoto = QPushButton("Instalar TailRemote")
+        self.instalar_remoto.clicked.connect(self._instalar_remoto)
+        self.baixou_remoto.connect(self._baixou_remoto)
+
         aviso = QLabel("No plano gratuito do Gemini, o Google pode usar o que for enviado para "
                        "melhorar produtos, e revisores humanos podem ler. Não diga nada sigiloso.")
         aviso.setWordWrap(True)
@@ -93,6 +115,10 @@ class DialogoConfiguracoes(QDialog):
             botao_google = QPushButton("Google Agenda: conectar ou desconectar")
             botao_google.clicked.connect(lambda: DialogoGoogle(agenda, self).exec())
             formulario.addRow("Agenda", botao_google)
+
+        formulario.addRow("Acesso remoto", self.estado_remoto)
+        formulario.addRow("", self.instalar_remoto)
+        self._ver_remoto()
 
         self.fatos = QListWidget()
         botoes_memoria = QHBoxLayout()
@@ -154,6 +180,44 @@ class DialogoConfiguracoes(QDialog):
             self.estado_arquivos.setText("Instalador aberto. Quando terminar, abra as configurações de novo.")
         except OSError:
             self.estado_arquivos.setText("O Windows bloqueou o instalador.")
+
+    def _ver_remoto(self):
+        achado = self.remoto.localizar()
+        self.estado_remoto.setText('TailRemote instalado. Peça: "ligar o acesso remoto".' if achado
+                                   else "TailRemote não instalado.")
+        self.instalar_remoto.setVisible(not achado)
+
+    def _instalar_remoto(self):
+        resposta = QMessageBox.warning(self, "Instalar o TailRemote", acesso_remoto.AVISO,
+                                       QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if resposta != QMessageBox.Yes:
+            return
+        self.instalar_remoto.setEnabled(False)
+        self.estado_remoto.setText("Conferindo o Tailscale e baixando do endereço oficial...")
+
+        def tarefa():
+            try:
+                # sem o Tailscale, o TailRemote se instala abrindo o acesso pela rede local
+                problema = self.remoto.problema_tailscale(certificados=False)
+                resultado = (acesso_remoto.ErroRemoto(problema) if problema
+                             else acesso_remoto.baixar_instalador(tempfile.mkdtemp(prefix="simao-")))
+            except acesso_remoto.ErroRemoto as erro:
+                resultado = erro
+            self.baixou_remoto.emit(resultado)
+
+        threading.Thread(target=tarefa, daemon=True).start()
+
+    def _baixou_remoto(self, resultado):
+        self.instalar_remoto.setEnabled(True)
+        if isinstance(resultado, Exception):
+            self.estado_remoto.setText(str(resultado))
+            return
+        try:
+            os.startfile(resultado)
+            self.estado_remoto.setText("Instalador aberto. Desmarque o desbloqueio remoto. Quando terminar, "
+                                       "abra as configurações de novo.")
+        except OSError:
+            self.estado_remoto.setText("O Windows bloqueou o instalador.")
 
     @staticmethod
     def _campo_chave(valor):

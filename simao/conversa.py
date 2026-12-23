@@ -9,9 +9,11 @@ from typing import Protocol
 from . import fontes as fontes_reais
 from .agenda import ACOES as ACOES_DA_AGENDA
 from .arquivos import abrir_pelo_nome
-from .configuracao import Config, salvar as salvar_config
+from .configuracao import Config
+from .configuracao import salvar as salvar_config
 from .fontes import ErroFonte, Item
 from .ia import ErroIA
+from .remoto import Remoto
 from .tempo import dia_pedido
 from .tempo import frase as frase_do_tempo
 
@@ -47,6 +49,8 @@ acao:
 - "google": somente quando o usuário pedir para procurar ou pesquisar; "termo" é a pesquisa.
 - "ver_pagina": o usuário fala da página aberta ou do que está na tela do navegador.
 - "abrir_pasta": o usuário pede para abrir uma pasta do computador; "termo" é o nome ou o caminho.
+- "ligar_remoto", "desligar_remoto", "estado_remoto": o usuário pede para ligar ou desligar o acesso
+  remoto a este computador, ou pergunta se está ligado.
 - "definir_nome": o usuário diz como quer ser chamado; "termo" é o nome.
 - "marcar_compromisso": pede para lembrar ou agendar algo em um dia; "termo" é o que lembrar e "quando"
   é a data e hora local no formato AAAA-MM-DDTHH:MM. Se o horário não foi dito com clareza, deixe
@@ -118,6 +122,7 @@ class Conversa:
         self.agenda = agenda
         self.avisar = lambda texto: None  # recados enquanto a resposta não vem
         self.abrir_pasta = abrir_pelo_nome
+        self.remoto = Remoto()
         self.historico: list[dict] = []
         self._fatos_vistos: set[str] = set()
         self._veio_da_internet = False
@@ -172,6 +177,11 @@ class Conversa:
         if acao in ACOES_DA_AGENDA and self.agenda:
             feito, self._veio_da_internet = self.agenda.executar(acao, dados)
             return Fala(feito, provedor=resposta.provedor)
+        if acao in ("ligar_remoto", "desligar_remoto", "estado_remoto"):
+            # ligar só se a própria pessoa tocou no assunto; o modelo sozinho (ou o histórico) não basta
+            if acao == "ligar_remoto" and "remot" not in texto.casefold():
+                return Fala('Para isso, peça "ligar o acesso remoto".', provedor=resposta.provedor)
+            return Fala(self.remoto.pedir(acao.removesuffix("_remoto")), provedor=resposta.provedor)
 
         if acao == "tempo":
             previsao = self.fontes.previsao(termo or self.config.cidade,

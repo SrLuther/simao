@@ -2,7 +2,7 @@ import numpy as np
 from PySide6.QtCore import QObject, Signal
 
 from simao.voz.escuta import TAXA, cortar_silencio
-from simao.voz.fala import VozSaida, escolher_voz
+from simao.voz.fala import escolher_voz
 
 BLOCO = TAXA // 10  # 0,1 s
 MUDO = np.zeros(BLOCO, dtype=np.float32)

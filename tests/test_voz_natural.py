@@ -7,7 +7,6 @@ import pytest
 from simao.configuracao import Config
 from simao.voz import natural
 from simao.voz.natural import VozNatural
-
 from tests.test_vivo import Reserva, esperar
 
 

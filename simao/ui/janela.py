@@ -24,6 +24,7 @@ from .agenda import DialogoAgenda
 from .aro import CORES_ARO, Aro
 from .configuracoes import DialogoConfiguracoes
 from .historico import Historico
+from .remoto import AcessoRemoto
 from .tema import cores, estilo
 
 _DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira",
@@ -154,6 +155,7 @@ class JanelaPrincipal(QMainWindow):
         self.voz = None
         self.viva = None
         self.agenda = None
+        self.remoto = None
         self.cidade_detectada = ""
         self.mudo = False
         self.criar_atalho = None
@@ -200,6 +202,11 @@ class JanelaPrincipal(QMainWindow):
             livre = not mudo and not (self.viva and self.viva.ativa)
             self.voz.escuta.ligar_chamado(livre and self.config.chamado_ligado)
         self.estado.setText("microfone desligado" if mudo else "pronto")
+
+    def por_remoto(self, remoto):
+        self.remoto = remoto
+        self.acesso = AcessoRemoto(self, remoto)
+        self.topo.insertWidget(self.topo.indexOf(self.tempo), self.acesso.aviso, 0, Qt.AlignHCenter)
 
     def por_conversa_viva(self, viva):
         self.viva = viva
@@ -410,6 +417,6 @@ class JanelaPrincipal(QMainWindow):
     def abrir_configuracoes(self):
         vozes = self.voz.saida.nomes() if self.voz else ()
         if DialogoConfiguracoes(self.config, self.memoria, self, vozes=vozes,
-                                atalho=self.criar_atalho, agenda=self.agenda).exec():
+                                atalho=self.criar_atalho, agenda=self.agenda, remoto=self.remoto).exec():
             self.aplicar_tema()
             self.configurou.emit()
