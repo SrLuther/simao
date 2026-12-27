@@ -12,6 +12,7 @@ from pathlib import Path
 
 import requests
 
+from . import cancelamento
 from .arquivos import _baixar, baixar_lancamento
 
 _REPO = "LewisOrton/tailremote"
@@ -202,6 +203,7 @@ class Remoto:
         if not self.confirmar():
             return None
         self._conferir()  # a caixa pode ter ficado aberta um tempo
+        cancelamento.conferir()  # quem pediu já desistiu: não liga
         try:
             estado = self._ler(self._rodar(exe, "start"))
         except ErroRemoto:

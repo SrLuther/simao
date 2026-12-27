@@ -12,7 +12,9 @@ if "--autoteste" in sys.argv:  # confere se o .exe leva as bibliotecas
     from google import genai
     from google.genai import types
     genai.Client(api_key="x", http_options={"api_version": "v1beta"}).aio.live
-    sys.exit(0)
+    from simao import cancelamento, chaves, instancia, registro  # noqa: F401
+    from simao.voz import acoes, avisos, ruido  # noqa: F401
+    sys.exit(1 if avisos.problemas() else 0)
 
 from simao.__main__ import main
 

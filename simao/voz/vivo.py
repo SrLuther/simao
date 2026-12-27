@@ -1,20 +1,40 @@
 """Conversa ao vivo: o Gemini ouve e fala direto; o Simão empresta as suas funções."""
 import asyncio
+import contextlib
+import logging
 import threading
 import time
 
 from PySide6.QtCore import QObject, Signal
 
+from .. import cancelamento, falhas, registro
 from ..agenda import ACOES as ACOES_DA_AGENDA
 from ..conversa import PENSADOR, agora_por_extenso
+from ..falhas import ErroAudio, SemResposta
 from ..fontes import ErroFonte
 from ..ia import ErroIA
 from ..tempo import dia_pedido, frase
+from . import acoes, avisos
+from .ruido import classificar
 from .transcricao import palavras
 
 MODELOS = ("gemini-4-live", "gemini-live-1")
 OCIOSO_S = 300  # sem ninguém falar, encerra: poupa a cota e fecha o microfone
 CAUDA_S = 0.6  # depois de ele falar, o som ainda está no ambiente
+ESPERAS_S = (1, 2, 4, 8, 15)  # entre tentativas de reconectar; a última se repete
+MAX_FALHAS = 10  # seguidas; com as esperas acima, cerca de um minuto e meio sem internet
+ESTAVEL_S = 30.0  # sessão que durou isso zera a contagem de falhas
+CONECTAR_S = 15.0
+SEM_RESPOSTA_S = 12.0  # a pessoa falou e o modelo não reagiu
+TARDIA_S = 2.0  # a transcrição pode chegar um pouco depois de o modelo terminar
+PRAZO_ACAO_S = 30.0
+PRAZOS_S = {"pensar": 130.0, "pesquisar_google": 60.0,  # o modelo forte e o navegador demoram
+            # ligar espera até 2 minutos pela confirmação na tela, e o programa é lento
+            "ligar_acesso_remoto": 240.0, "desligar_acesso_remoto": 120.0, "estado_acesso_remoto": 70.0}
+PAUSA_S = 2.0  # sem transcrição por este tempo, o que vier é outra frase
+INSISTE_S = 15.0  # palavra solta só vale como insistência se vier logo depois da outra
+NIVEL_DE_VOZ = 0.01
+log = logging.getLogger(__name__)
 
 INSTRUCAO = """Você é o Simão, um assistente pessoal com cara de gato preto, numa conversa por voz.
 Jeito descontraído, animado e bem-humorado; sério em notícias graves. Fale somente português do
@@ -56,8 +76,12 @@ DECLARACOES = [
               quando="AAAA-MM-DD ou AAAA-MM-DDTHH:MM, se o usuário disse",
               confirmado="true só depois de o usuário responder que quer mesmo apagar"),
 ]
-_AGEM = {"abrir_pasta", "lembrar", "pesquisar_google", "marcar_compromisso", "desmarcar_compromisso",
-         "ligar_acesso_remoto"}
+_AGEM = acoes.AGEM - {"desligar_acesso_remoto"}  # desligar é sempre permitido
+_CONHECIDAS = {d["name"] for d in DECLARACOES}
+
+
+def _nome_no_log(nome: str) -> str:
+    return nome if nome in _CONHECIDAS else "desconhecida"  # o modelo pode inventar qualquer texto
 
 
 class Ferramentas:
@@ -77,10 +101,12 @@ class Ferramentas:
         if nome in _AGEM and self._leu_internet:
             return "Só faço isso quando o usuário pedir de novo."
         c = self.c
+        cancelamento.conferir()
         try:
             if nome in ("noticias", "wikipedia"):
                 self._leu_internet = True
                 itens = getattr(c.fontes, nome)(args.get("assunto", ""))
+                cancelamento.conferir()  # atrasada não deixa links para a resposta seguinte
                 self.links = itens
                 return "\n".join(f"{i.data} {i.titulo}: {i.trecho}" for i in itens) or "Nada encontrado."
             if nome in ACOES_DA_AGENDA and c.agenda:
@@ -97,6 +123,7 @@ class Ferramentas:
             if nome in ("pesquisar_google", "ler_pagina"):
                 texto = (c.pagina.pesquisar_google(args.get("termo", "")) if nome == "pesquisar_google"
                          else c.pagina.texto_atual())
+                cancelamento.conferir()
                 self._leu_internet = True
                 return texto or "A página está vazia."
             if nome == "abrir_pasta":
@@ -109,8 +136,10 @@ class Ferramentas:
                 return "ok"
             return "Essa função não existe."
         except (ErroFonte, ErroIA) as erro:
+            log.warning("ação %s falhou: %s", _nome_no_log(nome), registro.resumo(erro))
             return str(erro)
         except Exception:
+            log.exception("ação %s falhou", _nome_no_log(nome))
             return "Não consegui fazer isso agora."
 
 
@@ -139,16 +168,49 @@ class Alto:
             self._dados.clear()
 
 
+@contextlib.contextmanager
+def _abrir_audio(do_microfone, para_o_alto):
+    """Microfone e alto-falante, cada um com o seu erro."""
+    abertos = []
+    try:
+        import sounddevice as sd
+
+        for nome, classe, opcoes in (
+                ("microfone", sd.RawInputStream, dict(samplerate=16000, blocksize=1600, callback=do_microfone)),
+                ("som", sd.RawOutputStream, dict(samplerate=24000, callback=para_o_alto))):
+            try:
+                fluxo = classe(channels=1, dtype="int16", **opcoes)
+                abertos.append(fluxo)
+                fluxo.start()
+            except Exception as erro:
+                raise ErroAudio(nome) from erro
+        yield abertos[0]
+    finally:
+        for fluxo in reversed(abertos):
+            with contextlib.suppress(Exception):
+                fluxo.close()
+
+
 class ConversaViva(QObject):
     ouviu = Signal(str)
     falou = Signal(str, object)
     estado = Signal(str)
     erro = Signal(str)
     encerrou = Signal()
+    atrasada = Signal(str)
 
-    def __init__(self, config, ferramentas: Ferramentas):
+    def __init__(self, config, ferramentas: Ferramentas, criar_cliente=None, abrir_audio=_abrir_audio,
+                 tocar_aviso=avisos.tocar):
         super().__init__()
         self.config, self.ferramentas = config, ferramentas
+        self._criar_cliente = criar_cliente or self._cliente_gemini
+        self._abrir_audio, self._tocar_aviso = abrir_audio, tocar_aviso
+        self._aviso_ate = -CAUDA_S
+        self._esperando, self._respondeu, self._fim_turno = None, False, -TARDIA_S
+        self._ouvido_em = -PAUSA_S
+        self._novo_pedido()
+        self.acoes = acoes.Acoes(lambda nome, texto: self.atrasada.emit(
+            f"Aquela ação que estava demorando ({nome.replace('_', ' ')}) terminou: {texto}"))
         self.alto = Alto()
         self.ativa = False
         self.pensando = False
@@ -185,11 +247,14 @@ class ConversaViva(QObject):
         if self.alto.tocando:
             self._falou_em = agora
         proprio = self.alto.tocando or self.pensando or agora - self._falou_em < CAUDA_S
-        if self.mudo or (proprio and not self.config.interromper_falando):
+        avisando = agora < self._aviso_ate + CAUDA_S  # nem com fone: o aviso não é a pessoa
+        if self.mudo or avisando or (proprio and not self.config.interromper_falando):
             self.nivel = 0.0
             return bytes(len(dados))
         amostras = memoryview(dados[:len(dados) // 2 * 2]).cast("h")
         self.nivel = (sum(a * a for a in amostras) / max(len(amostras), 1)) ** 0.5 / 32768
+        if self.nivel >= NIVEL_DE_VOZ:
+            self._voz_s += len(amostras) / 16000
         return dados
 
     def _configuracao(self) -> dict:
@@ -207,13 +272,62 @@ class ConversaViva(QObject):
                 "context_window_compression": {"sliding_window": {}},
                 "session_resumption": {"handle": self._retomar}}
 
+    def _cliente_gemini(self):
+        from google import genai
+
+        return genai.Client(api_key=self.config.chave_gemini.strip(), http_options={"api_version": "v1beta"})
+
+    def _avisar_som(self, nome: str, agora: float | None = None):
+        agora = time.monotonic() if agora is None else agora
+        try:
+            self._aviso_ate = agora + self._tocar_aviso(nome)
+        except Exception as erro:  # sem aviso, mas com o microfone aberto e a reconexão andando
+            log.warning("não toquei o aviso %s: %s", nome, registro.resumo(erro))
+
+    def _desistir(self, qual: str):
+        self._avisar_som(qual if qual in avisos.TEXTOS else "falha")
+        self.erro.emit(falhas.mensagem(qual))
+
+    async def _esperar(self, segundos: float, parar: threading.Event):
+        fim = time.monotonic() + segundos
+        while not parar.is_set() and (resta := fim - time.monotonic()) > 0:
+            await asyncio.sleep(min(resta, 0.1))
+
+    def _limpar_turno(self):
+        self._registrar()  # o que já foi dito fica na tela
+        self.alto.limpar()
+        self.pensando = self._descartar = self._respondeu = False
+        self._esperando = None
+        self._novo_pedido()
+
+    def _novo_pedido(self):
+        """Esquece o que se ouviu: ou foi respondido, ou a sessão recomeçou."""
+        self._frase, self._fracas, self._voz_s = "", 0, 0.0
+
+    def _ouvir(self, pedaco: str):
+        """Só pedido de verdade arma o vigia; barulho não arma nem adia."""
+        if classificar(pedaco) == "nada":
+            return
+        agora = time.monotonic()
+        if agora - self._ouvido_em >= PAUSA_S:
+            if agora - self._ouvido_em >= INSISTE_S:
+                self._fracas = 0
+            elif self._frase and classificar(self._frase, self._voz_s) == "fraca":
+                self._fracas += 1
+            self._frase = ""
+        self._frase += pedaco
+        self._ouvido_em = self._ultima = agora
+        self.ferramentas.pessoa_falou()
+        self._descartar = False
+        if self._respondeu or agora - self._fim_turno < TARDIA_S:
+            return
+        que = classificar(self._frase, self._voz_s)
+        if que == "pedido" or (que == "fraca" and self._fracas):  # insistiu: quer resposta
+            self._esperando = agora
+
     async def _rodar(self, parar: threading.Event):
         try:
-            import sounddevice as sd
-            from google import genai
-
-            cliente = genai.Client(api_key=self.config.chave_gemini.strip(),
-                                   http_options={"api_version": "v1beta"})
+            cliente = self._criar_cliente()
             laco = asyncio.get_running_loop()
             fila: asyncio.Queue = asyncio.Queue(maxsize=50)
 
@@ -229,34 +343,68 @@ class ConversaViva(QObject):
 
             self.estado.emit("conectando...")
             self._ultima = time.monotonic()
-            with sd.RawInputStream(samplerate=16000, channels=1, dtype="int16", blocksize=1600,
-                                   callback=do_microfone), \
-                 sd.RawOutputStream(samplerate=24000, channels=1, dtype="int16", callback=para_o_alto):
-                falhas, modelo = 0, 0
-                while not parar.is_set() and falhas < 3:
-                    try:
-                        async with cliente.aio.live.connect(model=MODELOS[modelo],
-                                                            config=self._configuracao()) as sessao:
-                            self.estado.emit("conversa ao vivo: pode falar")
-                            await self._sessao(sessao, fila, parar)
-                        falhas = 0
-                    except Exception:
-                        falhas += 1
-                        modelo = (modelo + 1) % len(MODELOS)
-                        self._retomar = None
-                        await asyncio.sleep(1)
-                if falhas >= 3:
-                    self.erro.emit("Não consegui manter a conversa ao vivo (internet ou cota do Gemini). "
-                                   "Use o botão Falar.")
+            self._limpar_turno()
+            with self._abrir_audio(do_microfone, para_o_alto) as microfone:
+                await self._manter(cliente, microfone, fila, parar)
+        except ErroAudio as erro:
+            log.error("sem %s: %s", erro.dispositivo, registro.resumo(erro.__cause__ or erro))
+            self._desistir(erro.dispositivo)
         except Exception:
-            self.erro.emit("Não consegui abrir o microfone ou o som para a conversa ao vivo.")
+            log.exception("a conversa ao vivo parou")
+            self._desistir("outro")
         finally:
             self.alto.limpar()
             self.ativa = self.pensando = False
             self.estado.emit("pronto")
             self.encerrou.emit()
 
-    async def _sessao(self, sessao, fila, parar):
+    async def _manter(self, cliente, microfone, fila, parar):
+        """Conecta e reconecta até a pessoa encerrar ou não adiantar mais insistir."""
+        falhas_seguidas, modelo, avisou_volta = 0, 0, True
+        while not parar.is_set():
+            conectou = None
+            try:
+                async with asyncio.timeout(CONECTAR_S) as prazo:
+                    async with cliente.aio.live.connect(model=MODELOS[modelo],
+                                                        config=self._configuracao()) as sessao:
+                        prazo.reschedule(None)
+                        conectou = time.monotonic()
+                        log.info("conversa ao vivo conectada (%s)", MODELOS[modelo])
+                        if not avisou_volta:
+                            self._avisar_som("voltou")
+                            avisou_volta = True
+                        self.estado.emit("conversa ao vivo: pode falar")
+                        await self._sessao(sessao, fila, parar, microfone)
+                falhas_seguidas = 0  # o Google pediu para reconectar, ou a conversa acabou
+            except ErroAudio:
+                raise
+            except Exception as erro:
+                if parar.is_set():
+                    break
+                qual = falhas.tipo(erro)
+                if conectou and time.monotonic() - conectou >= ESTAVEL_S:
+                    falhas_seguidas = 0
+                falhas_seguidas += 1
+                log.warning("conversa ao vivo caiu (%s, falha %d): %s", qual, falhas_seguidas,
+                            registro.resumo(erro))
+                self._limpar_turno()
+                if (qual == "chave" or falhas_seguidas >= MAX_FALHAS
+                        or (qual in ("cota", "modelo") and falhas_seguidas >= len(MODELOS))):
+                    self._desistir(qual)
+                    return
+                if falhas_seguidas == 1:
+                    self._avisar_som("reconectando")
+                    avisou_volta = False
+                if falhas_seguidas >= 2 or qual in ("cota", "modelo"):
+                    modelo = (modelo + 1) % len(MODELOS)
+                    self._retomar = None
+                espera = ESPERAS_S[min(falhas_seguidas, len(ESPERAS_S)) - 1]
+                self.estado.emit(f"sem conexão; tento de novo em {espera:.0f} s")
+                await self._esperar(espera, parar)
+                while not fila.empty():
+                    fila.get_nowait()  # o que foi dito sem conexão já passou
+
+    async def _sessao(self, sessao, fila, parar, microfone=None):
         from google.genai import types
 
         async def enviar():
@@ -280,7 +428,20 @@ class ConversaViva(QObject):
                 if not recebeu:
                     raise ConnectionError("conexão encerrada")
 
-        tarefas = [asyncio.create_task(enviar()), asyncio.create_task(receber())]
+        async def vigiar():
+            while not parar.is_set():
+                await asyncio.sleep(min(0.25, SEM_RESPOSTA_S / 4))
+                if not getattr(microfone, "active", True):
+                    raise ErroAudio("microfone")  # desligado no meio da conversa
+                if self._esperando is None:
+                    continue
+                agora = time.monotonic()
+                if self.pensando or self.alto.tocando:
+                    self._esperando = agora
+                elif agora - self._esperando >= SEM_RESPOSTA_S:
+                    raise SemResposta("o modelo não respondeu")
+
+        tarefas = [asyncio.create_task(c()) for c in (enviar, receber, vigiar)]
         prontas, outras = await asyncio.wait(tarefas, return_when=asyncio.FIRST_COMPLETED)
         for t in outras:
             t.cancel()
@@ -290,6 +451,10 @@ class ConversaViva(QObject):
 
     async def _tratar(self, sessao, r):
         """False pede uma reconexão."""
+        falou = r.server_content and r.server_content.output_transcription
+        if r.data or r.tool_call or (falou and falou.text):
+            self._respondeu, self._esperando = True, None
+            self._novo_pedido()
         if r.data and not self._descartar:
             self.alto.tocar(r.data)
         novo = r.session_resumption_update
@@ -299,31 +464,40 @@ class ConversaViva(QObject):
         if sc:
             if sc.input_transcription and sc.input_transcription.text:
                 self._eu += sc.input_transcription.text
-                self._ultima = time.monotonic()
-                self.ferramentas.pessoa_falou()
-                self._descartar = False
+                self._ouvir(sc.input_transcription.text)
             if sc.output_transcription and sc.output_transcription.text:
                 self._ele += sc.output_transcription.text
             if sc.interrupted:
                 self.alto.limpar()
             if sc.turn_complete or sc.interrupted:
-                self._descartar = False
+                self._descartar = self._respondeu = False
+                if sc.turn_complete:
+                    self._esperando, self._fim_turno = None, time.monotonic()
+                    self._novo_pedido()
                 self._registrar()
         if r.tool_call:
             from google.genai import types
 
             self._registrar_pessoa()
-            respostas = []
+            respostas, feitas = [], []
             for f in r.tool_call.function_calls:
                 self.estado.emit("deixa eu ver isso...")
                 self.pensando = True
-                # fora do laço de áudio: a busca e o modelo forte demoram
-                texto = await asyncio.to_thread(self.ferramentas.executar, f.name, f.args)
-                respostas.append(types.FunctionResponse(id=f.id, name=f.name, response={"result": texto}))
+                feitas.append(await self._executar(f.name, f.args))
+                respostas.append(types.FunctionResponse(id=f.id, name=f.name, response={"result": feitas[-1].texto}))
             await sessao.send_tool_response(function_responses=respostas)
+            for feita in feitas:
+                self.acoes.entregue(feita)
             self.pensando = False
+            self._esperando = time.monotonic()  # agora é a vez de o modelo falar
             self.estado.emit("conversa ao vivo: pode falar")
         return False if r.go_away else True
+
+    async def _executar(self, nome: str, args) -> acoes.Execucao:
+        """Fora do laço de áudio: ação presa não segura a conversa nem o encerramento."""
+        nome, args = _nome_no_log(nome), dict(args or {})
+        return await self.acoes.executar(nome, args, lambda: self.ferramentas.executar(nome, args),
+                                         PRAZOS_S.get(nome, PRAZO_ACAO_S))
 
     def _registrar_pessoa(self):
         if self._eu.strip():

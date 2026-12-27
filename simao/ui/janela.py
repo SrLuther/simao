@@ -176,6 +176,14 @@ class JanelaPrincipal(QMainWindow):
         aro.start(100)
         self.atualizar_aro()
 
+    def aparecer(self):
+        """Alguém abriu o Simão de novo: mostra esta janela."""
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
     def por_navegador(self, navegador):
         self.navegador = navegador
         self._por_vista("Navegador", navegador)
@@ -247,6 +255,7 @@ class JanelaPrincipal(QMainWindow):
         viva.falou.connect(lambda t, links: self.historico.acrescentar("Simão", t, links))
         viva.estado.connect(self.estado.setText)
         viva.erro.connect(self._avisar)
+        viva.atrasada.connect(lambda t: self.historico.acrescentar("Simão", t))
         viva.encerrou.connect(self._conversa_acabou)
 
     def por_agenda(self, agenda):

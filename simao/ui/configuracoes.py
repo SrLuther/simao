@@ -1,15 +1,17 @@
 """Janela de configurações: nome, chaves, opções e memória."""
+import logging
 import os
 import tempfile
 import threading
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -18,33 +20,57 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
+    QWidget,
 )
 
-from .. import __version__, arquivos
+from .. import __version__, arquivos, chaves, registro
 from .. import remoto as acesso_remoto
-from ..configuracao import Config, salvar
+from ..configuracao import Config, homologacao, salvar
 from ..voz.natural import VOZES
 from .agenda import DialogoGoogle
+
+
+_BARRA = """QScrollBar:vertical { width: 10px; background: transparent; }
+QScrollBar::handle:vertical { background: rgba(128, 128, 150, 110); border-radius: 5px; min-height: 32px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }"""
+
+
+class _Conteudo(QWidget):
+    """Garante a altura que os textos quebrados em linhas pedem; sem isso eles saem cortados."""
+
+    def event(self, evento):
+        tratado = super().event(evento)
+        if evento.type() in (QEvent.Resize, QEvent.LayoutRequest) and self.layout():
+            altura = self.layout().totalHeightForWidth(self.width())
+            if altura != self.minimumHeight():
+                self.setMinimumHeight(altura)
+        return tratado
 
 
 class DialogoConfiguracoes(QDialog):
     baixou = Signal(object)
     baixou_remoto = Signal(object)
+    testou = Signal(str, bool, str)
 
     def __init__(self, config: Config, memoria, parent=None, gravar=salvar, vozes=(), atalho=None,
-                 agenda=None, remoto=None):
+                 agenda=None, remoto=None, testar=chaves.testar):
         super().__init__(parent)
         self.config, self.memoria, self._gravar = config, memoria, gravar
         self.remoto = remoto or acesso_remoto.Remoto()
         self.setWindowTitle("Configurações do Simão")
-        self.resize(520, 560)
 
         self.nome = QLineEdit(config.nome_usuario)
         self.cidade = QLineEdit(config.cidade)
         self.cidade.setPlaceholderText("vazio: descobrir pela internet")
         self.nvidia = self._campo_chave(config.chave_nvidia)
         self.gemini = self._campo_chave(config.chave_gemini)
+        self._testar = testar
+        self.testar_nvidia, self.resultado_nvidia = self._teste_da_chave("nvidia", self.nvidia)
+        self.testar_gemini, self.resultado_gemini = self._teste_da_chave("gemini", self.gemini)
+        self.testou.connect(self._testou)
         self.preferido = QComboBox()
         self.preferido.addItem("Nvidia", "nvidia")
         self.preferido.addItem("Gemini", "gemini")
@@ -92,11 +118,17 @@ class DialogoConfiguracoes(QDialog):
         aviso.setWordWrap(True)
 
         formulario = QFormLayout()
+        formulario.setRowWrapPolicy(QFormLayout.WrapLongRows)  # em tela estreita, o rótulo vai para cima
         formulario.addRow("Como quer ser chamado", self.nome)
         formulario.addRow("Cidade (previsão do tempo)", self.cidade)
-        formulario.addRow("Chave da Nvidia", self.nvidia)
-        formulario.addRow("Chave do Gemini", self.gemini)
-        formulario.addRow("", aviso)
+        for provedor, rotulo, campo in (("nvidia", "Chave da Nvidia", self.nvidia),
+                                        ("gemini", "Chave do Gemini", self.gemini)):
+            linha = QHBoxLayout()
+            linha.addWidget(campo, 1)
+            linha.addWidget(getattr(self, f"testar_{provedor}"))
+            formulario.addRow(rotulo, linha)
+            formulario.addRow("", getattr(self, f"resultado_{provedor}"))
+        formulario.addRow(aviso)
         formulario.addRow("Usar primeiro", self.preferido)
         formulario.addRow("Palavras que ele deve acertar", self.vocabulario)
         formulario.addRow("Quem transcreve o botão Falar", self.transcritor)
@@ -134,7 +166,13 @@ class DialogoConfiguracoes(QDialog):
         caixa.accepted.connect(self.accept)
         caixa.rejected.connect(self.reject)
 
-        self.corpo = QVBoxLayout(self)
+        conteudo = _Conteudo()
+        self.corpo = QVBoxLayout(conteudo)
+        if homologacao():
+            self.iniciar.setEnabled(False)
+            teste = QLabel("Versão de homologação: os dados ficam separados e o início com o Windows não muda.")
+            teste.setWordWrap(True)
+            self.corpo.addWidget(teste)
         self.corpo.addLayout(formulario)
         for opcao in (self.chamado, self.interromper, self.iniciar, self.lembrar):
             self.corpo.addWidget(opcao)
@@ -144,8 +182,27 @@ class DialogoConfiguracoes(QDialog):
         versao = QLabel(f"Simão, versão {__version__}")
         versao.setObjectName("suave")
         self.corpo.addWidget(versao)
-        self.corpo.addWidget(caixa)
         self._listar()
+        self._montar(conteudo, caixa)
+
+    def _montar(self, conteudo, caixa):
+        """O conteúdo rola; Salvar e Cancelar ficam sempre à vista, e a janela cabe na tela."""
+        area = QScrollArea()
+        area.setFrameShape(QFrame.NoFrame)
+        area.setWidgetResizable(True)
+        area.setWidget(conteudo)
+        area.verticalScrollBar().setStyleSheet(_BARRA)
+        conteudo.setAutoFillBackground(False)
+        area.viewport().setAutoFillBackground(False)
+        coluna = QVBoxLayout(self)
+        coluna.addWidget(area, 1)
+        coluna.addWidget(caixa)
+        tela = self.screen().availableGeometry()
+        largura = conteudo.minimumSizeHint().width() + area.verticalScrollBar().sizeHint().width() + 24
+        self.setMinimumWidth(min(largura, tela.width()))
+        largura = min(max(largura, 560), tela.width())
+        altura = conteudo.layout().totalHeightForWidth(largura - 24) + caixa.sizeHint().height() + 36
+        self.resize(largura, min(altura, int(tela.height() * 0.9)))
 
     def _ver_arquivos(self):
         achado = arquivos.localizar()
@@ -225,6 +282,38 @@ class DialogoConfiguracoes(QDialog):
         campo.setEchoMode(QLineEdit.Password)
         campo.setPlaceholderText("cole a chave aqui")
         return campo
+
+    def _teste_da_chave(self, provedor, campo):
+        botao, resultado = QPushButton("Testar"), QLabel()
+        botao.setAutoDefault(False)
+        resultado.setWordWrap(True)
+        resultado.hide()  # só ocupa lugar quando tem o que dizer
+
+        def clicou():
+            chave = campo.text()
+            registro.esconder(chave)
+            modelo = self.config.modelos.get(provedor, {}).get("texto", "")
+            botao.setEnabled(False)
+            resultado.setText("Testando...")
+            resultado.show()
+
+            def tarefa():
+                try:
+                    certo, frase = self._testar(provedor, chave, modelo)
+                except Exception:  # noqa: BLE001 - o botão não pode ficar preso
+                    logging.getLogger(__name__).exception("falha ao testar a chave")
+                    certo, frase = False, "Não consegui testar agora."
+                self.testou.emit(provedor, certo, frase)
+
+            threading.Thread(target=tarefa, daemon=True).start()
+
+        botao.clicked.connect(clicou)
+        campo.textChanged.connect(lambda _: (resultado.clear(), resultado.hide()))
+        return botao, resultado
+
+    def _testou(self, provedor: str, certo: bool, frase: str):
+        getattr(self, f"testar_{provedor}").setEnabled(True)
+        getattr(self, f"resultado_{provedor}").setText(frase)
 
     def _listar(self):
         self.fatos.clear()

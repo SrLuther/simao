@@ -1,4 +1,5 @@
 """Microfone e transcrição, tudo no próprio computador."""
+import logging
 import queue
 import re
 import threading
@@ -6,7 +7,8 @@ import threading
 import numpy as np
 from PySide6.QtCore import QObject, Signal
 
-from ..configuracao import pasta_dados
+from ..configuracao import pasta_modelos
+from ..falhas import mensagem_da_escuta
 
 TAXA = 16000
 # o reconhecedor nem sempre escreve "Simão" do mesmo jeito
@@ -71,7 +73,7 @@ class Transcritor:
 
             self._avisar("preparando a voz (na primeira vez demora)...")
             self._modelo = WhisperModel(self._nome, device="cpu", compute_type="int8",
-                                        download_root=str(pasta_dados() / "modelos"))
+                                        download_root=str(pasta_modelos()))
         trechos, _ = self._modelo.transcribe(audio, language="pt", hotwords=", ".join(self._lista()), vad_filter=True)
         return " ".join(t.text.strip() for t in trechos).strip()
 
@@ -148,10 +150,10 @@ class Escuta(QObject):
                 self._no_botao = botao
             try:
                 self._uma_vez(botao)
-            except Exception:
+            except Exception as erro:
+                logging.getLogger(__name__).exception("falha na escuta")
                 self._chamado = False
-                self.erro.emit("Não consegui usar o microfone ou o reconhecimento de voz. "
-                               "Você ainda pode escrever.")
+                self.erro.emit(mensagem_da_escuta(erro))
             finally:
                 with self._trava:
                     self._no_botao = False

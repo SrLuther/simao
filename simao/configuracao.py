@@ -1,6 +1,7 @@
 """Configurações e arquivos do usuário em %APPDATA%\\Simao."""
 import json
 import os
+import sys
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -25,10 +26,41 @@ class Config:
     cidade: str = ""  # vazio: descobrir pela internet
 
 
+def homologacao() -> bool:
+    """Versão em teste: dados separados e nada de mexer no início automático do Windows."""
+    if os.environ.get("SIMAO_HOMOLOGACAO"):
+        return True
+    return bool(getattr(sys, "frozen", False)) and Path(sys.executable).with_name("HOMOLOGACAO").exists()
+
+
+def _base() -> Path:
+    return Path(os.environ.get("APPDATA") or Path.home())
+
+
 def pasta_dados() -> Path:
-    pasta = Path(os.environ.get("APPDATA") or Path.home()) / "Simao"
+    pasta = _base() / ("Simao-homologacao" if homologacao() else "Simao")
     pasta.mkdir(parents=True, exist_ok=True)
     return pasta
+
+
+def pasta_modelos() -> Path:
+    """O reconhecimento de voz baixado é o mesmo para as duas versões: são centenas de MB."""
+    return _base() / "Simao" / "modelos"
+
+
+def preparar_homologacao() -> None:
+    """Na primeira abertura, copia só as configurações (e as chaves); o original não é tocado."""
+    if not homologacao():
+        return
+    original, copia = _base() / "Simao" / "config.json", pasta_dados() / "config.json"
+    if copia.exists():
+        return
+    try:  # sem ler_json: ele renomearia o arquivo original se estivesse estragado
+        dados = json.loads(original.read_text(encoding="utf-8"))
+        dados.update(iniciar_com_windows=False, atalho_criado=True)
+    except (OSError, ValueError, AttributeError):
+        return
+    gravar_json(copia, dados)
 
 
 def ler_json(caminho: Path, padrao):

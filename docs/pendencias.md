@@ -14,11 +14,12 @@ Código na ramificação `fase-1` do repositório local.
 ## Melhorias menores apontadas pela revisão, deixadas para depois
 - Filtro de dados sigilosos não pega frases como "o código do cofre é..." e recusa datas e "agência de publicidade".
 - Arquivo de configuração com formato errado (mas JSON válido) é descartado sem cópia de segurança.
-- Chave do Gemini inválida pode aparecer como "erro 400" em vez de "chave recusada".
 - No navegador, "Voltar" não funciona após link que abriria nova aba; sites podem pedir para abrir outros programas.
 - Previsão do tempo só tenta de novo depois de uma hora se a internet falhar.
 - O aviso de microfone aberto divide espaço com "Pensando...".
 - Erro no microfone desliga o chamado sem atualizar as configurações.
-- Nada impede abrir duas cópias do Simão.
-- Alterar o nome por voz com as configurações abertas pode ser desfeito ao salvar.
-- Uma falha num resumo da Wikipédia descarta os outros resultados.
+
+- A janela principal abre com 1400×820, maior que telas com escala de 150% ou mais (visto na revisão da etapa 1, não corrigido).
+
+## Robustez (etapa 1): aprovada em 26/12/2026
+Riscos conhecidos e registro da aprovação em [relatorios/ETAPA_01_HOMOLOGACAO.md](relatorios/ETAPA_01_HOMOLOGACAO.md).

@@ -1,6 +1,7 @@
 """Navegador integrado e a ponte usada pela conversa (que roda em outra thread)."""
 import queue
 import re
+import time
 from urllib.parse import quote_plus
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, Qt, QTimer, QUrl, Signal
@@ -8,6 +9,7 @@ from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
+from .. import cancelamento
 from ..fontes import ErroFonte
 
 GOOGLE = "https://www.google.com/search?q="
@@ -73,10 +75,15 @@ class PonteNavegador(QObject):
     def _na_principal(self, tarefa, limite=20):
         resposta = queue.Queue()
         self._pedir.emit(lambda: tarefa(resposta.put))
-        try:
-            return resposta.get(timeout=limite)
-        except queue.Empty:
-            raise ErroFonte("A página demorou demais para responder.") from None
+        fim = time.monotonic() + limite
+        while time.monotonic() < fim:
+            try:
+                return resposta.get(timeout=0.2)
+            except queue.Empty:
+                if cancelamento.cancelada():
+                    self._pedir.emit(self.navegador.visao.stop)  # para de carregar
+                    raise cancelamento.Cancelada from None
+        raise ErroFonte("A página demorou demais para responder.")
 
     def _ler(self, entregar):
         self.navegador.visao.page().toPlainText(lambda t: entregar(t[:LIMITE_TEXTO]))

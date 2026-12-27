@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from . import cancelamento
 from .configuracao import gravar_json, ler_json
 from .google_agenda import ErroGoogle
 
@@ -251,6 +252,7 @@ class Agenda:
             for c in self._itens:
                 if c.quando == horario and _simples(c.texto) == _simples(texto):
                     return f"Isso já está marcado: {self.descrever(c)}."
+            cancelamento.conferir()
             novo = Compromisso(uuid.uuid4().hex, texto, horario)
             self._itens.append(novo)
             self._gravar()
@@ -306,6 +308,7 @@ class Agenda:
                 so_esta = " Ele se repete: apago só esta data." if alvo.repete else ""
                 return (f"Esse veio do Google Agenda, não fui eu que criei: {self.descrever(alvo)}.{so_esta} "
                         "Quer mesmo apagar lá?")
+            cancelamento.conferir()
             self.apagar(alvo.id)
         if self.sincronizar():
             return (f"Desmarcado aqui: {self.descrever(alvo)}. No Google apago quando der: {self.problema}")

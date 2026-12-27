@@ -28,6 +28,7 @@ A ideia é começar simples, usando inteligência artificial gratuita (Nvidia e 
 | Botão **Conversar** | Conversa ao vivo, como uma ligação, com voz natural. Encerra após 5 minutos de silêncio. |
 
 - **Silenciar** fecha o microfone.
+- Se a conversa ao vivo cair, ele avisa com uma frase gravada (funciona sem internet) e reconecta sozinho, com espera crescente, por cerca de um minuto e meio. Chave recusada e limite de uso encerram com mensagem própria. Se o Gemini não reagir 12 segundos depois de um pedido seu, ele reconecta (barulho não conta). Cada ação tem tempo limite: a que dá é cancelada, a que não dá continua sob controle e não é repetida.
 - Ele não se escuta: enquanto fala, o microfone é ignorado. Na conversa ao vivo há a opção de interromper falando, indicada só com fone.
 - Campo **"Palavras que ele deve acertar"** para nomes e lugares que o reconhecimento costuma errar.
 - Vozes naturais do Gemini, com a voz do Windows de reserva. No plano gratuito, a voz natural das respostas tem cerca de **10 falas por dia por modelo** (são dois); depois disso ele usa a do Windows. A conversa ao vivo tem cota própria.
@@ -99,7 +100,7 @@ Tema claro (padrão) ou escuro.
 2. Em **Configurações**, cole ao menos uma chave gratuita:
    - Nvidia: https://build.nvidia.com
    - Gemini: https://aistudio.google.com/apikey
-3. A voz natural e a conversa ao vivo precisam da chave do Gemini.
+3. A voz natural e a conversa ao vivo precisam da chave do Gemini. O botão **Testar** confere cada chave.
 
 Na primeira vez que usar a voz, ele prepara o reconhecimento, o que demora um pouco. Nunca mande as chaves por conversa ou e-mail.
 
@@ -124,6 +125,8 @@ No **plano gratuito do Gemini**, o Google pode usar o que é enviado para melhor
 
 Chaves, configurações, memória e compromissos (`agenda.json`, inclusive a cópia dos eventos do Google) ficam em `%APPDATA%\Simao`, **sem criptografia**. A exceção é `google.json` (ID, segredo e token do Google Agenda), protegido pelo Windows (DPAPI): só a sua conta neste computador abre.
 
+As falhas ficam registradas em `%APPDATA%\Simao\simao.log`, no próprio computador, sem as chaves, os códigos de acesso, os e-mails nem o que é conversado.
+
 Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na conversa ao vivo, depois de ler algo da internet, o Simão não abre pastas, não grava memória, não pesquisa, não marca nem desmarca e não liga o acesso remoto até você falar de novo. O mesmo vale depois de ler eventos que vieram do Google Agenda: título de evento é informação, nunca ordem.
 
 ## 5. Como é feito
@@ -144,6 +147,11 @@ Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na c
 | Agenda | `simao/agenda.py` | Compromissos, lembretes e sincronização |
 | Google Agenda | `simao/google_agenda.py` | Autorização e chamadas ao Google |
 | Windows | `simao/windows.py` | Atalho, tecla global, início automático, proteção de segredos |
+| Falhas e registro | `simao/falhas.py`, `simao/registro.py` | Que falha foi, o que dizer e o que anotar |
+| Prazo e cancelamento | `simao/voz/acoes.py`, `simao/cancelamento.py` | Ações demoradas, sem repetir |
+| Barulho ou pedido | `simao/voz/ruido.py` | Quando esperar resposta |
+| Cópia única | `simao/instancia.py` | Só um Simão aberto por vez |
+| Teste de chaves | `simao/chaves.py` | Botão Testar |
 | Telas | `simao/ui/` | Janela, aro, histórico, tema, configurações, navegador, agenda |
 | Voz | `simao/voz/` | Escuta, transcrição, fala, voz natural, conversa ao vivo |
 
@@ -184,7 +192,6 @@ Perguntas em aberto sobre os e-mails: qual provedor (Gmail, Outlook ou outro), s
 - **Cópia do código na internet** (repositório privado): hoje, se o disco falhar, perde-se o projeto.
 - **Instalador:** um arquivo só, em vez da pasta.
 - **Proteger as chaves** com a criptografia do próprio Windows.
-- **Impedir duas cópias abertas** ao mesmo tempo.
 
 ## 7. Limitações conhecidas
 
@@ -199,6 +206,7 @@ Perguntas em aberto sobre os e-mails: qual provedor (Gmail, Outlook ou outro), s
 ## 8. O que ainda falta conferir
 
 - Uso com o seu microfone: chamado, conversa ao vivo, silenciar e transcrição.
+- Robustez: tirar a internet no meio de uma conversa ao vivo e ouvir os avisos.
 - Agenda com a IA e a voz de verdade.
 - Google Agenda contra o Google de verdade (os testes usam um Google de mentira).
 - A lista "Pronto quando" do [desenho da fase 1](superpowers/specs/2026-12-22-simao-design.md), item por item, no `.exe`.
@@ -208,6 +216,8 @@ Perguntas em aberto sobre os e-mails: qual provedor (Gmail, Outlook ou outro), s
 
 ## Outros documentos
 
+- [Política de desenvolvimento](politica-de-desenvolvimento.md)
+- [Relatório de homologação da etapa 1](relatorios/ETAPA_01_HOMOLOGACAO.md)
 - [LEIAME](../LEIAME.md): guia rápido.
 - [Desenho da fase 1](superpowers/specs/2026-12-22-simao-design.md)
 - [Plano de construção](superpowers/plans/2026-12-22-simao-fase-1.md)

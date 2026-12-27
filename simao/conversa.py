@@ -1,5 +1,6 @@
 """Decide o que fazer com o pedido e monta a resposta."""
 import json
+import logging
 import random
 import re
 from dataclasses import dataclass, field
@@ -16,6 +17,8 @@ from .ia import ErroIA
 from .remoto import Remoto
 from .tempo import dia_pedido
 from .tempo import frase as frase_do_tempo
+
+log = logging.getLogger(__name__)
 
 SAUDACOES = [
     "Olá, {nome}! Como é que você está hoje?",
@@ -144,6 +147,7 @@ class Conversa:
         except (ErroIA, ErroFonte) as erro:
             return Fala(str(erro))
         except Exception:
+            log.exception("falha ao responder por texto")
             return Fala("Ops, tropecei no novelo. Algo deu errado aqui; tente de novo.")
         marca = DA_INTERNET if self._veio_da_internet else ""
         self.historico += [{"role": "user", "content": texto},

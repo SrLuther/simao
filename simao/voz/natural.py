@@ -1,11 +1,14 @@
 """Voz natural (Gemini) para as respostas do modo de texto, com a do Windows de reserva."""
 import base64
 import io
+import logging
 import threading
 import time
 import wave
 
 from PySide6.QtCore import QObject, Signal
+
+from .. import registro
 
 MODELOS = ("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")
 VOZES = ["Puck", "Kore", "Charon", "Aoede", "Fenrir", "Leda", "Orus", "Zephyr", "Sulafat", "Achird"]
@@ -126,7 +129,8 @@ class VozNatural(QObject):
                 self._tocando = None
                 if not parar.is_set():
                     self.terminou.emit()
-            except Exception:
+            except Exception as erro:
+                logging.getLogger(__name__).warning("voz natural indisponível: %s", registro.resumo(erro))
                 if not dono and not assumir():
                     return
                 limite.cancel()

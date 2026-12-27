@@ -4,6 +4,26 @@ Numeração `MAIOR.MENOR.CORREÇÃO`: o número do meio sobe quando entra funç�
 conserto. Enquanto a primeira fase não for conferida por inteiro, o primeiro número fica em 0; a 1.0.0 é
 a primeira versão aprovada. As versões 0.1.0 a 0.3.0 foram numeradas depois, a partir do histórico.
 
+## Etapa 1 (Robustez), em produção desde 27/12/2026 (versão ainda 0.6.0, sem Release)
+### Novo
+- Botão **Testar** ao lado de cada chave, em Configurações.
+- Avisos falados, gravados no computador, quando a conversa ao vivo cai, volta ou não pode continuar.
+- Registro de falhas em `%APPDATA%\Simao\simao.log`, sem chaves nem e-mails.
+- Abrir o Simão de novo mostra a janela que já está aberta.
+
+### Corrigido
+- A conversa ao vivo encerrava na terceira queda, mesmo com muito tempo entre elas. Agora reconecta com
+  espera crescente, e a contagem zera depois de meio minuto de conversa estável.
+- Se o Gemini ficasse mudo depois de ouvir, a conversa não voltava sozinha.
+- Uma ação presa travava a conversa ao vivo. A que passa do prazo é cancelada quando dá; quando não dá,
+  o Simão diz que continua em execução, não a repete e avisa quando terminar.
+- Ligar o acesso remoto tem prazo maior que a espera pela sua confirmação.
+- Barulho transcrito pelo Gemini não faz mais reconectar nem conta como você ter falado.
+- O aviso de privacidade aparecia cortado em Configurações, que agora rola e cabe em telas pequenas.
+- O registro de falhas não guarda mais a mensagem dos erros, que podia repetir o que foi conversado.
+- Falhas diferentes davam a mesma mensagem (internet, cota, chave, microfone e som agora têm a sua).
+- Chave do Gemini inválida aparecia como "erro 400".
+
 ## [0.6.0] - 22/12/2026
 ### Novo
 - A agenda aparece ao lado da conversa, com os botões Navegador e Agenda para alternar.

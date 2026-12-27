@@ -1,12 +1,13 @@
+import logging
 import sys
 from pathlib import Path
 
 from PySide6.QtCore import QLibraryInfo, QStandardPaths, QTimer, QTranslator
 from PySide6.QtWidgets import QApplication
 
-from . import tempo, windows
+from . import __version__, instancia, registro, tempo, windows
 from .agenda import Agenda
-from .configuracao import carregar, pasta_dados, salvar
+from .configuracao import carregar, homologacao, pasta_dados, preparar_homologacao, salvar
 from .conversa import Conversa
 from .google_agenda import GoogleAgenda
 from .ia import ClienteIA
@@ -26,6 +27,11 @@ def criar_atalho():
     windows.criar_atalho(sys.executable, Path(area))
 
 
+def mexe_no_windows() -> bool:
+    """Só o .exe em uso mexe no início automático e no atalho; o de homologação, nunca."""
+    return bool(getattr(sys, "frozen", False)) and not homologacao()
+
+
 def tentar(acao, o_que: str, avisar) -> bool:
     """Falha do Windows (pasta protegida, política) vira aviso, não impede de abrir."""
     try:
@@ -41,7 +47,20 @@ def main():
     tradutor = QTranslator(app)  # botões e menus do Qt em português do Brasil
     if tradutor.load("qtbase_pt_BR", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
         app.installTranslator(tradutor)
+    # antes de tocar em qualquer arquivo: só uma cópia mexe neles
+    canal = instancia.NOME
+    if homologacao():
+        canal += "-homologacao"
+        app.setApplicationName("Simao-homologacao")  # perfil do navegador separado
+    trava = instancia.adquirir(canal)
+    if trava is None:
+        instancia.chamar(canal)
+        sys.exit(0)
+    preparar_homologacao()
+    registro.iniciar(pasta_dados())
+    logging.getLogger("simao").info("Simão %s iniciado", __version__)
     config = carregar()
+    registro.esconder(config.chave_nvidia, config.chave_gemini)
     memoria = Memoria(pasta_dados())
     janela = JanelaPrincipal(None, config, memoria)
     navegador = Navegador()
@@ -64,7 +83,9 @@ def main():
     janela.por_agenda(agenda)
     windows.registrar_tecla_global(app, janela._apertou_falar)
 
-    instalado = getattr(sys, "frozen", False)  # só o .exe mexe no Windows
+    instalado = mexe_no_windows()
+    if homologacao():
+        janela.setWindowTitle("Simão (homologação)")
 
     def aplicar_opcoes():
         saida.usar(config.voz)
@@ -74,6 +95,7 @@ def main():
                    "o início automático", janela._avisar)
 
     janela.configurou.connect(aplicar_opcoes)
+    janela.configurou.connect(lambda: registro.esconder(config.chave_nvidia, config.chave_gemini))
 
     def atualizar_tempo():
         janela.atualizar_previsao(tempo.previsao)
@@ -93,6 +115,7 @@ def main():
             config.atalho_criado = True
             salvar(config)
     janela.show()
+    app.servidor_instancia = instancia.atender(canal, janela.aparecer)
     if not saida.disponivel:
         janela._avisar("Não achei uma voz em português do Brasil no Windows. Vou responder só por escrito.")
     if not (config.chave_nvidia or config.chave_gemini):

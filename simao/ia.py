@@ -1,10 +1,12 @@
 """Provedores de IA (Nvidia e Gemini) com troca automática."""
 import base64
+import logging
 import re
 from dataclasses import dataclass
 
 import requests
 
+from . import cancelamento
 from .configuracao import Config
 
 PROVEDORES = {
@@ -36,8 +38,11 @@ class Resposta:
     provedor: str
 
 
-def _motivo(status: int) -> str:
-    if status in (401, 403):
+log = logging.getLogger(__name__)
+
+
+def _motivo(status: int, corpo: str = "") -> str:
+    if status in (401, 403) or (status == 400 and "api key" in corpo.lower()):
         return "chave recusada"
     if status == 404:
         return "modelo não encontrado"
@@ -65,6 +70,7 @@ class ClienteIA:
             mensagens = self._com_imagem(mensagens, imagem_png)
         falhas = []
         for provedor in ordem:
+            cancelamento.conferir()
             dados = PROVEDORES[provedor]
             tipo = "visao" if imagem_png else "pensador" if pensar else "texto"
             modelo = self.config.modelos.get(provedor, {}).get(tipo) or dados[tipo]
@@ -73,11 +79,14 @@ class ClienteIA:
                 r = self._postar(dados["url"], headers={"Authorization": f"Bearer {chave}"},
                                  json={"model": modelo, "messages": mensagens}, timeout=120 if pensar else 45)
                 if r.status_code != 200:
-                    falhas.append(f"{dados['nome']}: {_motivo(r.status_code)}")
+                    falhas.append(f"{dados['nome']}: {_motivo(r.status_code, getattr(r, 'text', ''))}")
                     continue
                 texto = r.json()["choices"][0]["message"]["content"] or ""
+            except requests.Timeout:
+                falhas.append(f"{dados['nome']}: demorou demais para responder")
+                continue
             except requests.RequestException:
-                falhas.append(f"{dados['nome']}: sem resposta (verifique a internet)")
+                falhas.append(f"{dados['nome']}: sem conexão (verifique a internet)")
                 continue
             except (ValueError, KeyError, IndexError, TypeError):
                 falhas.append(f"{dados['nome']}: resposta inesperada")
@@ -86,7 +95,10 @@ class ClienteIA:
             if not texto:
                 falhas.append(f"{dados['nome']}: resposta vazia")
                 continue
+            if falhas:
+                log.warning("usei %s porque: %s", dados["nome"], "; ".join(falhas))
             return Resposta(texto, provedor)
+        log.error("IA indisponível: %s", "; ".join(falhas))
         raise ErroIA("Não consegui falar com a inteligência artificial. " + "; ".join(falhas) + ".")
 
     @staticmethod
