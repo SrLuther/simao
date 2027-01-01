@@ -152,6 +152,7 @@ Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na c
 | Barulho ou pedido | `simao/voz/ruido.py` | Quando esperar resposta |
 | Cópia única | `simao/instancia.py` | Só um Simão aberto por vez |
 | Teste de chaves | `simao/chaves.py` | Botão Testar |
+| Ferramentas | `simao/nucleo/` | O que o Simão sabe fazer, registrado uma vez para texto e voz |
 | Telas | `simao/ui/` | Janela, aro, histórico, tema, configurações, navegador, agenda |
 | Voz | `simao/voz/` | Escuta, transcrição, fala, voz natural, conversa ao vivo |
 
@@ -160,12 +161,14 @@ Conteúdo vindo da internet é tratado como informação, nunca como ordem. Na c
 | Uso | Nvidia | Gemini |
 |---|---|---|
 | Conversa rápida | nemotron-3-nano-omni-30b | gemini-flash-lite-latest |
-| Perguntas pesadas | nemotron-3-ultra-550b | gemini-flash-latest |
+| Perguntas pesadas | nemotron-3.5-super-vl-120b (provisório) | gemini-flash-latest (não homologado) |
 | Imagens | nemotron-3.5-super-vl-120b | gemini-flash-lite-latest |
 | Conversa ao vivo | não há | gemini-4-live, gemini-live-1 |
 | Voz natural | não há | gemini-3.8-flash-lite-tts, gemini-3.8-flash-tts |
 
 A transcrição no computador usa o `faster-whisper` (modelo "small" no botão, "base" no chamado). Serviços gratuitos mudam: se um modelo sair do ar, é preciso trocar o nome.
+
+O modelo forte da Nvidia é uma escolha provisória; a seleção dinâmica de modelos fica para a etapa 2C. O modelo forte do Gemini segue sem homologação: nos testes de 28/12/2026 devolveu erro 503 ou não respondeu a tempo.
 
 ### Para quem for mexer no código
 
@@ -218,6 +221,21 @@ Perguntas em aberto sobre os e-mails: qual provedor (Gmail, Outlook ou outro), s
 
 - [Política de desenvolvimento](politica-de-desenvolvimento.md)
 - [Relatório de homologação da etapa 1](relatorios/ETAPA_01_HOMOLOGACAO.md)
+- [Núcleo de ferramentas](nucleo-de-ferramentas.md)
+- [Relatório da etapa 2A](relatorios/ETAPA_2A_RELATORIO.md)
+- [Relatório da etapa 2B.1, segurança e permissões](relatorios/ETAPA_2B1_SEGURANCA.md) (aprovada em
+  29/12/2026)
+- [Relatório da etapa 2B.2, autonomia supervisionada](relatorios/ETAPA_2B2_AUTONOMIA.md) (o proprietário
+  mandou prosseguir em 29/12/2026; testes por voz por conferir)
+- [Relatório da etapa 2B.3, overlay para jogos](relatorios/ETAPA_2B3_OVERLAY.md) (aprovada em
+  29/12/2026)
+- [Relatório da etapa 2B.4, tradução e resposta por voz](relatorios/ETAPA_2B4_TRANSLATOR.md) (aguarda
+  homologação)
+- [Relatório final da etapa 2B](relatorios/ETAPA_2B_RELATORIO_FINAL.md) (30/12/2026; aguarda o teste completo)
+- [Relatório da etapa 2C, motores de IA](relatorios/ETAPA_2C_RELATORIO.md) (30/12/2026; aguarda o teste completo)
+- [Relatório da etapa 2D, experiência visual](relatorios/ETAPA_2D_RELATORIO.md) (30/12/2026; aguarda o teste completo)
+- [Relatório da etapa 2E, anexos e imagens](relatorios/ETAPA_2E_RELATORIO.md) (30/12/2026; aguarda teste)
+- Por ordem do proprietário (30/12/2026): 2C e 2D seguem sem aprovação intermediária; teste completo no fim.
 - [LEIAME](../LEIAME.md): guia rápido.
 - [Desenho da fase 1](superpowers/specs/2026-12-22-simao-design.md)
 - [Plano de construção](superpowers/plans/2026-12-22-simao-fase-1.md)

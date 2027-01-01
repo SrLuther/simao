@@ -81,7 +81,7 @@ def test_problema_do_google_aparece_uma_vez(app, tmp_path):
     avisos = []
     janela.sincronizou.connect(avisos.append)
     janela.por_agenda(agenda)
-    esperar(app, lambda: avisos)
+    esperar(app, lambda: avisos and not janela._sincronia.is_alive())  # ocupada, a segunda seria ignorada
     janela.sincronizar_agenda()
     esperar(app, lambda: len(avisos) == 2)
     assert janela.historico.toPlainText().count("Sem conexão") == 1

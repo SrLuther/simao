@@ -6,11 +6,10 @@ import time
 from dataclasses import dataclass, field
 
 from .. import cancelamento, registro
+from ..nucleo import PADRAO
 
 CARENCIA_S = 1.0  # depois de pedir o cancelamento, quanto esperar a ação parar
 VALE_S = 300  # por quanto tempo vale lembrar que um pedido já terminou sem a resposta chegar
-AGEM = {"abrir_pasta", "lembrar", "pesquisar_google", "marcar_compromisso", "desmarcar_compromisso",
-        "ligar_acesso_remoto", "desligar_acesso_remoto"}
 CANCELADA = "Isso demorou demais e cancelei antes de concluir."
 AINDA = ("Isso demorou demais. A ação ainda está em execução e não foi cancelada; não peça de novo. "
          "Aviso na tela se ela terminar.")
@@ -30,6 +29,7 @@ class Execucao:
     resultado: str = ""
     cancelar: threading.Event = field(default_factory=threading.Event)
     terminou: threading.Event = field(default_factory=threading.Event)
+    esperando: threading.Event = field(default_factory=threading.Event)  # há uma pergunta na tela
     cancelada: bool = False
     atrasada: bool = False  # ninguém está mais esperando por ela
     terminou_em: float = 0.0
@@ -38,8 +38,8 @@ class Execucao:
 class Acoes:
     """Vive mais que uma conversa: a ação presa continua conhecida depois de reconectar."""
 
-    def __init__(self, ao_terminar_atrasada=lambda nome, texto: None):
-        self._avisar = ao_terminar_atrasada
+    def __init__(self, ao_terminar_atrasada=lambda nome, texto: None, altera=PADRAO.altera):
+        self._avisar, self._altera = ao_terminar_atrasada, altera
         self._guardadas: dict[tuple, Execucao] = {}
         self._trava = threading.Lock()
 
@@ -60,12 +60,12 @@ class Acoes:
     def _recusa(self, nome: str, chave: tuple) -> str:
         agora = time.monotonic()
         for ex in list(self._guardadas.values()):
-            if ex.terminou.is_set() and (ex.nome not in AGEM or agora - ex.terminou_em > VALE_S):
+            if ex.terminou.is_set() and (not self._altera(ex.nome) or agora - ex.terminou_em > VALE_S):
                 self._tirar(ex)
         mesma = self._guardadas.get(chave)
         if mesma and not mesma.terminou.is_set():
             return EXECUTANDO
-        if nome in AGEM and any(e.nome == nome and not e.terminou.is_set() for e in self._guardadas.values()):
+        if self._altera(nome) and any(e.nome == nome and not e.terminou.is_set() for e in self._guardadas.values()):
             return ANTERIOR
         if mesma:  # terminou e ninguém soube: conta agora, só esta vez
             self._tirar(mesma)
@@ -94,7 +94,7 @@ class Acoes:
             ex.atrasada = not ex.terminou.is_set()
         if ex.atrasada:
             log.error("ação %s passou do prazo e não pôde ser cancelada", nome)
-            ex.texto = AINDA if nome in AGEM else AINDA_CONSULTA
+            ex.texto = AINDA if self._altera(nome) else AINDA_CONSULTA
         elif ex.cancelada:
             log.error("ação %s passou do prazo e foi cancelada", nome)
             ex.texto = CANCELADA
@@ -107,11 +107,14 @@ class Acoes:
     async def _aguardar(ex: Execucao, segundos: float) -> bool:
         fim = time.monotonic() + segundos
         while not ex.terminou.is_set() and time.monotonic() < fim:
+            antes = time.monotonic()
             await asyncio.sleep(0.02)
+            if ex.esperando.is_set():
+                fim += time.monotonic() - antes
         return ex.terminou.is_set()
 
     def _rodar(self, ex: Execucao, funcao):
-        cancelamento.usar(ex.cancelar)
+        cancelamento.usar(ex.cancelar, ex.esperando)
         resultado, cancelada = FALHOU, False
         try:
             resultado = funcao()
@@ -123,8 +126,8 @@ class Acoes:
             ex.resultado, ex.cancelada, ex.terminou_em = resultado, cancelada, time.monotonic()
             ex.terminou.set()
             atrasada = ex.atrasada
-            if cancelada or (atrasada and ex.nome not in AGEM):
+            if cancelada or (atrasada and not self._altera(ex.nome)):
                 self._tirar(ex)  # consulta atrasada é descartada, nunca respondida a outro pedido
-        if atrasada and ex.nome in AGEM and not cancelada:
+        if atrasada and self._altera(ex.nome) and not cancelada:
             log.warning("ação %s terminou depois do prazo", ex.nome)
             self._avisar(ex.nome, resultado)

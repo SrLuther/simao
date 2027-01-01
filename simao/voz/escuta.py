@@ -83,6 +83,7 @@ class Escuta(QObject):
     ouviu = Signal(str)
     erro = Signal(str)
     estado = Signal(str)
+    _ditado = Signal(object, str)  # quem pediu, o que foi ouvido (vazio se nada)
 
     def __init__(self, transcrever=None, microfone=_microfone, rapido=None,
                  lista=lambda: ["Simão"], envolver=lambda local: local):
@@ -100,6 +101,9 @@ class Escuta(QObject):
         self._pausado = False
         self._trava = threading.Lock()
         self._no_botao = False
+        self.permitido = lambda: True  # a política liga aqui: é o único lugar que abre o microfone
+        self._receber = None  # ditado em andamento: o texto vai para quem pediu, não para a conversa
+        self._ditado.connect(lambda receber, texto: receber(texto))
         threading.Thread(target=self._rodar, daemon=True).start()
 
     @property
@@ -111,11 +115,19 @@ class Escuta(QObject):
             self._pedidos.put("botao")
             self._parar.set()
 
+    def ditar(self, receber):
+        """Ouve uma fala e entrega o texto só a quem pediu; nunca vira pedido ao Simão."""
+        with self._trava:
+            self._pedidos.put(receber)
+            self._parar.set()
+
     def cancelar(self):
         """Fecha o microfone agora, inclusive a escuta pedida pelo botão."""
         with self._trava:
             while not self._pedidos.empty():
-                self._pedidos.get_nowait()
+                pedido = self._pedidos.get_nowait()
+                if callable(pedido):
+                    self._ditado.emit(pedido, "")
             self._parar.set()
 
     def ligar_chamado(self, ligado: bool):
@@ -137,10 +149,12 @@ class Escuta(QObject):
     def _rodar(self):
         while True:
             try:
-                self._pedidos.get(timeout=0.2)
+                pedido = self._pedidos.get(timeout=0.2)
                 botao = True
+                self._receber = pedido if callable(pedido) else None
             except queue.Empty:
                 botao = False
+                self._receber = None
                 if not self._chamado or self._pausado:
                     continue
             with self._trava:
@@ -149,6 +163,11 @@ class Escuta(QObject):
                 self._parar.clear()
                 self._no_botao = botao
             try:
+                if not self.permitido():
+                    self._chamado = False
+                    if botao:
+                        self.erro.emit("O microfone não está autorizado em Configurações, Permissões.")
+                    continue
                 self._uma_vez(botao)
             except Exception as erro:
                 logging.getLogger(__name__).exception("falha na escuta")
@@ -158,6 +177,12 @@ class Escuta(QObject):
                 with self._trava:
                     self._no_botao = False
                 self.ouvindo = self.pensando = False
+                self._entregar("")  # quem ditou sempre recebe um desfecho
+
+    def _entregar(self, texto: str):
+        receber, self._receber = self._receber, None
+        if receber:
+            self._ditado.emit(receber, texto)
 
     def _uma_vez(self, botao: bool):
         self.estado.emit("ouvindo você..." if botao else 'diga "Simão"')
@@ -186,6 +211,10 @@ class Escuta(QObject):
         self.pensando = True
         texto = (self._transcrever if botao else self._rapido)(audio)
         self.pensando = False
+        if self._receber:
+            self.estado.emit("pronto")
+            self._entregar(texto or "")
+            return
         if not botao:
             ouvido, texto = texto, separar_chamado(texto)
             if texto is None and ouvido:

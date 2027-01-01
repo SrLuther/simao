@@ -1,5 +1,6 @@
 """Voz natural (Gemini) para as respostas do modo de texto, com a do Windows de reserva."""
 import base64
+import array
 import io
 import logging
 import threading
@@ -49,12 +50,18 @@ def _prazo(texto: str) -> float:
     return min(10 + len(texto) / 40, 30)
 
 
+def _volume(pedaco: bytes) -> float:
+    amostras = array.array("h", pedaco[:len(pedaco) // 2 * 2])
+    return (sum(a * a for a in amostras) / max(len(amostras), 1)) ** 0.5 / 32768
+
+
 def _tocar(audio: bytes, parar: threading.Event):
     import sounddevice as sd
 
     with wave.open(io.BytesIO(audio)) as w:
         with sd.RawOutputStream(samplerate=w.getframerate(), channels=w.getnchannels(), dtype="int16") as saida:
             while not parar.is_set() and (pedaco := w.readframes(w.getframerate() // 10)):
+                parar.nivel = _volume(pedaco)  # o que está saindo agora, para os olhos
                 saida.write(pedaco)
 
 
@@ -86,6 +93,12 @@ class VozNatural(QObject):
     def falando(self) -> bool:
         tocando = self._tocando is not None and not self._tocando.is_set()
         return tocando or getattr(self.reserva, "falando", False)
+
+    @property
+    def nivel(self) -> float:
+        """Volume do que toca. A voz do Windows não informa: fica em zero."""
+        tocando = self._tocando
+        return getattr(tocando, "nivel", 0.0) if tocando is not None and not tocando.is_set() else 0.0
 
     @property
     def preparando(self) -> bool:

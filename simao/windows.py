@@ -6,9 +6,12 @@ from pathlib import Path
 
 from PySide6.QtCore import QAbstractNativeEventFilter, QFile
 
+from . import atalhos
+
 _CHAVE = r"Software\Microsoft\Windows\CurrentVersion\Run"
 _WM_HOTKEY, _ID = 0x0312, 0x5143
 _CTRL_ALT_SEM_REPETIR = 0x0002 | 0x0001 | 0x4000
+_SEM_REPETIR, _PRIMEIRO = 0x4000, 0x5200
 
 
 class _Filtro(QAbstractNativeEventFilter):
@@ -30,6 +33,51 @@ def registrar_tecla_global(app, acao) -> bool:
     app._filtro_tecla = _Filtro(acao)
     app.installNativeEventFilter(app._filtro_tecla)
     return True
+
+
+class Atalhos:
+    """Os atalhos globais do overlay. Registrar de novo solta os anteriores."""
+
+    def __init__(self, app, user32=None):
+        self.user32 = user32 or ctypes.windll.user32
+        self._acoes = {}
+        self.filtro = _Filtros(self.disparar)
+        app.installNativeEventFilter(self.filtro)
+
+    def registrar(self, pedidos: dict) -> list[str]:
+        """pedidos: nome -> (texto do atalho, ação). Devolve os nomes que não deu para registrar."""
+        for ident in list(self._acoes):
+            self.user32.UnregisterHotKey(None, ident)
+        self._acoes = {}
+        falhas = []
+        for n, (nome, (texto, acao)) in enumerate(pedidos.items()):
+            try:
+                modificadores, tecla = atalhos.interpretar(texto)
+            except ValueError:
+                falhas.append(nome)
+                continue
+            if self.user32.RegisterHotKey(None, _PRIMEIRO + n, modificadores | _SEM_REPETIR, tecla):
+                self._acoes[_PRIMEIRO + n] = acao
+            else:
+                falhas.append(nome)
+        return falhas
+
+    def disparar(self, ident: int):
+        acao = self._acoes.get(ident)
+        if acao:
+            acao()
+
+
+class _Filtros(QAbstractNativeEventFilter):
+    def __init__(self, disparar):
+        super().__init__()
+        self.disparar = disparar
+
+    def nativeEventFilter(self, tipo, mensagem):
+        msg = wintypes.MSG.from_address(int(mensagem))
+        if msg.message == _WM_HOTKEY:
+            self.disparar(msg.wParam)
+        return False, 0
 
 
 def iniciar_com_windows(ligado: bool, exe: str, registro=winreg) -> None:

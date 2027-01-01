@@ -14,7 +14,9 @@ if "--autoteste" in sys.argv:  # confere se o .exe leva as bibliotecas
     genai.Client(api_key="x", http_options={"api_version": "v1beta"}).aio.live
     from simao import cancelamento, chaves, instancia, registro  # noqa: F401
     from simao.voz import acoes, avisos, ruido  # noqa: F401
-    sys.exit(1 if avisos.problemas() else 0)
+    from simao.visual.pantera import REFERENCIA  # o rosto viaja dentro do programa
+    import pypdf  # noqa: F401 - os anexos em PDF
+    sys.exit(1 if avisos.problemas() or not REFERENCIA.is_file() else 0)
 
 from simao.__main__ import main
 

@@ -29,7 +29,12 @@ from .. import __version__, arquivos, chaves, registro
 from .. import remoto as acesso_remoto
 from ..configuracao import Config, homologacao, salvar
 from ..voz.natural import VOZES
+from ..nucleo import PADRAO
+from ..ia import PROVEDORES
 from .agenda import DialogoGoogle
+from .motores import DialogoMotores
+from .overlay_config import DialogoOverlay
+from .permissoes import DialogoPermissoes
 
 
 _BARRA = """QScrollBar:vertical { width: 10px; background: transparent; }
@@ -56,7 +61,8 @@ class DialogoConfiguracoes(QDialog):
     testou = Signal(str, bool, str)
 
     def __init__(self, config: Config, memoria, parent=None, gravar=salvar, vozes=(), atalho=None,
-                 agenda=None, remoto=None, testar=chaves.testar):
+                 agenda=None, remoto=None, testar=chaves.testar, seguranca=None, catalogo=PADRAO,
+                 overlay=None, ia=None):
         super().__init__(parent)
         self.config, self.memoria, self._gravar = config, memoria, gravar
         self.remoto = remoto or acesso_remoto.Remoto()
@@ -72,10 +78,11 @@ class DialogoConfiguracoes(QDialog):
         self.testar_gemini, self.resultado_gemini = self._teste_da_chave("gemini", self.gemini)
         self.testou.connect(self._testou)
         self.preferido = QComboBox()
-        self.preferido.addItem("Nvidia", "nvidia")
-        self.preferido.addItem("Gemini", "gemini")
+        for codigo, dados in PROVEDORES.items():
+            self.preferido.addItem(dados["nome"], codigo)
         self.preferido.setCurrentIndex(self.preferido.findData(config.provedor_preferido))
         self.tema = QComboBox()
+        self.tema.addItem("Pantera", "pantera")
         self.tema.addItem("Claro", "claro")
         self.tema.addItem("Escuro", "escuro")
         self.tema.setCurrentIndex(self.tema.findData(config.tema))
@@ -130,6 +137,10 @@ class DialogoConfiguracoes(QDialog):
             formulario.addRow("", getattr(self, f"resultado_{provedor}"))
         formulario.addRow(aviso)
         formulario.addRow("Usar primeiro", self.preferido)
+        if ia:
+            botao_motores = QPushButton("Motores de IA")
+            botao_motores.clicked.connect(lambda: DialogoMotores(ia, self).exec())
+            formulario.addRow("Outros provedores", botao_motores)
         formulario.addRow("Palavras que ele deve acertar", self.vocabulario)
         formulario.addRow("Quem transcreve o botão Falar", self.transcritor)
         formulario.addRow("Aparência", self.tema)
@@ -147,6 +158,16 @@ class DialogoConfiguracoes(QDialog):
             botao_google = QPushButton("Google Agenda: conectar ou desconectar")
             botao_google.clicked.connect(lambda: DialogoGoogle(agenda, self).exec())
             formulario.addRow("Agenda", botao_google)
+
+        if seguranca:
+            botao_permissoes = QPushButton("Permissões e segurança")
+            botao_permissoes.clicked.connect(lambda: DialogoPermissoes(seguranca, catalogo, self).exec())
+            formulario.addRow("Segurança", botao_permissoes)
+
+        if overlay:
+            botao_overlay = QPushButton("Overlay para jogos")
+            botao_overlay.clicked.connect(lambda: DialogoOverlay(overlay, self).exec())
+            formulario.addRow("Jogos", botao_overlay)
 
         formulario.addRow("Acesso remoto", self.estado_remoto)
         formulario.addRow("", self.instalar_remoto)

@@ -5,8 +5,9 @@ Assistente pessoal com cara de gato preto, para Windows.
 Documentação completa: [docs/PROJETO.md](docs/PROJETO.md). Mudanças por versão: [CHANGELOG.md](CHANGELOG.md).
 
 ## Como abrir
-Abra `dist\Simao\Simao.exe` uma vez. Ele cria o atalho "Simão" na área de trabalho.
-A pasta `dist\Simao` precisa ficar inteira no lugar.
+Baixe o ZIP em [Releases](https://github.com/SrLuther/simao/releases), extraia e abra `Simao\Simao.exe`. Ele cria o atalho
+"Simão" na área de trabalho. A pasta `Simao` precisa ficar inteira no lugar. O executável não tem assinatura digital:
+o Windows pode exibir o aviso do SmartScreen.
 
 ## Chaves (gratuitas)
 - Nvidia: https://build.nvidia.com
@@ -41,8 +42,11 @@ Com o [TailRemote](https://github.com/LewisOrton/tailremote) e o [Tailscale](htt
 - Depois de aberto, ele pode voltar sozinho com o Windows: desative **Iniciar com o Windows** no painel dele.
 - É preciso o Tailscale conectado, com MagicDNS e certificados HTTPS ativados em https://login.tailscale.com/admin/dns. O Simão recusa o modo de rede local.
 
-## Cores do aro
-Azul: ouvindo. Amarelo: pensando. Verde: falando. Laranja: em repouso, esperando "Simão". Vermelho: só escuta pelo botão. Cinza: microfone silenciado.
+## Estados
+A pantera muda a cor dos olhos conforme o que o Simão está fazendo, e o estado aparece também escrito.
+
+## Anexos, respostas longas e imagens
+**Anexar** lê PDF, Word, Excel, PowerPoint, texto e imagem (não lê `.doc`, `.xls`, `.ppt` nem PDF digitalizado). O conteúdo vai para o serviço de IA em uso. **Resposta detalhada** responde por escrito, com botão de copiar o código. **Criar imagem** usa a cota gratuita da Cloudflare, com a sua chave.
 
 **Silenciar** fecha o microfone; apertar **Falar** ou **Reativar microfone** abre de novo.
 Na conversa ao vivo ele não ouve enquanto fala; para interromper, use o botão (ou ligue a opção, se usar fone).

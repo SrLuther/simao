@@ -4,6 +4,59 @@ Numeração `MAIOR.MENOR.CORREÇÃO`: o número do meio sobe quando entra funç�
 conserto. Enquanto a primeira fase não for conferida por inteiro, o primeiro número fica em 0; a 1.0.0 é
 a primeira versão aprovada. As versões 0.1.0 a 0.3.0 foram numeradas depois, a partir do histórico.
 
+## [0.7.0] - 01/01/2027
+Pré-lançamento: a BytePlus e arquivos Office e PDF reais ainda não foram testados.
+
+### Novo
+- **Novo visual:** o Simão agora é uma pantera negra, com os olhos mudando de cor conforme o que ele está
+  fazendo, e o estado também escrito.
+- Modos **compacto** (janelinha flutuante) e **imersivo** (tela cheia), e o menu **Central**.
+- **Aparência e sons:** cores, intensidade, movimento reduzido, modo para tela OLED, tamanho do texto, perfis de
+  desempenho e sons próprios, que dá para desligar.
+- A janela de tarefas mostra o identificador de cada tarefa.
+- **Motores de IA:** além de Nvidia e Gemini, dá para usar Groq, OpenRouter, Cloudflare, Requesty, Cohere,
+  SEA-LION e Token Harbor, só em planos gratuitos, com chave sua. O Simão troca quando um falha ou fica sem
+  cota e avisa. Painel em Configurações → Motores de IA.
+- **BytePlus (ByteDance Seed)** como motor extra, o último da fila. A cota gratuita deles não consta como
+  renovável: ligue "Free Tokens Only" no painel da BytePlus antes de usar, ou o excedente é cobrado.
+- **Anexar arquivo ou imagem** (PDF, Word, Excel, PowerPoint, texto) e perguntar sobre ele.
+- **Resposta detalhada** por escrito, com código formatado e botão de copiar.
+- **Criar imagem**, pela cota gratuita da Cloudflare.
+- **Permissões e segurança**, em Configurações: o que o Simão pode fazer, em quais pastas, quais
+  ferramentas e o histórico.
+- Abrir uma pasta fora das pessoais (Downloads, Documentos...) agora pede a sua autorização.
+- **Tarefas:** escreva "tarefa: ..." e o Simão monta um plano, pede sua aprovação e executa. O botão
+  Tarefas mostra o que está sendo feito, com pausar, continuar, interromper e cancelar.
+- **Níveis de autonomia**, do consultivo (não executa nada) ao autônomo supervisionado.
+- Uma tarefa concluída pode repetir todo dia, no nível proativo ou autônomo.
+- **Overlay para jogos** (Ctrl+Alt+O): janela por cima da tela para ler o texto de uma região que você marcar,
+  com o leitor de texto do próprio Windows. Ajustes em Configurações → Overlay para jogos.
+- **Tradução no overlay:** o que for lido aparece traduzido e pode ser ouvido; você responde falando em
+  português e copia a resposta no idioma da mensagem. O Simão não envia nada ao jogo.
+- No overlay, o modo economia agora só traduz quando você pede, poupando a cota.
+- Botão para instalar o pacote de leitura de outro idioma, com a confirmação de administrador do Windows.
+
+### Corrigido
+- O Simão podia responder "me perdi" depois de guardar o que você pediu, ou confirmar algo que não guardou.
+- "Lembre que..." podia virar pergunta de horário da agenda.
+- Falha ao gravar memória, agenda ou nome deixava o programa achando que tinha gravado.
+- O modelo forte da Nvidia não respondia mais (erro 404) e foi trocado pelo `nemotron-3.5-super`.
+- Um pedido por texto podia ficar minutos sem resposta, ou prender a tela. Agora avisa a demora aos 60 s e
+  desiste, dizendo isso, aos 180 s.
+- Com um provedor mudo, o raciocínio por voz estourava o prazo antes de o outro responder.
+- O aviso "não gravei nada novo" podia sair duas vezes, ou depois de um "anotado".
+- O mesmo fato escrito de outro jeito ("gosto de café", "gosta de cafe") virava dois registros.
+- Resultados de contas apareciam por extenso no chat; agora vêm em algarismos.
+
+### Interno
+- Etapa 2A: registro central de ferramentas (`simao/nucleo/`), usado pela conversa por texto e pela voz.
+  O Simão faz as mesmas coisas de antes. Detalhes em `docs/nucleo-de-ferramentas.md`.
+- Etapa 2B.1: toda ferramenta passa pela política de `simao/nucleo/seguranca.py`.
+- Etapa 2B.4: `simao/tradutor.py` e ditado em `simao/voz/escuta.py`.
+- Etapa 2B.3: `simao/ocr.py`, `simao/atalhos.py` e `simao/ui/overlay.py`, sem dependência nova.
+- Etapa 2B.2: `simao/nucleo/tarefas.py` (plano, conferência do efeito e retomada) e preparação para
+  módulos externos, que ainda não instala nem executa nada.
+
 ## Etapa 1 (Robustez), em produção desde 27/12/2026 (versão ainda 0.6.0, sem Release)
 ### Novo
 - Botão **Testar** ao lado de cada chave, em Configurações.

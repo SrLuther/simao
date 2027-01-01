@@ -4,7 +4,6 @@ from PySide6.QtCore import QObject, Signal
 
 from simao.configuracao import Config
 from simao.memoria import Memoria
-from simao.ui.aro import CORES_ARO
 from simao.ui.janela import JanelaPrincipal
 from simao.voz.controle import ControleVoz
 from simao.voz.vivo import ConversaViva
@@ -111,7 +110,7 @@ def test_botao_silenciar(app, tmp_path):
     janela.por_voz(ControleVoz(Saida(), ouvido))
     janela.botao_silenciar.click()
     assert janela.mudo and ouvido.chamado is False and ouvido.cancelado == 1
-    assert janela.situacao() == "mudo" and "mudo" in CORES_ARO
+    assert janela.situacao() == "mudo"
     janela.botao_silenciar.click()
     assert not janela.mudo and ouvido.chamado is True
     janela.botao_silenciar.click()

@@ -1,11 +1,13 @@
 """Conversa ao vivo diante de quedas, silêncio do modelo e ações presas (sem rede nem som)."""
 import asyncio
 import contextlib
+import threading
 import time
 import wave
 from types import SimpleNamespace as NS
 
 import pytest
+from google.genai import types  # noqa: F401 - carregar a biblioteca não conta no prazo da conversa
 
 from simao.configuracao import Config
 from simao.voz import avisos, vivo
@@ -195,17 +197,23 @@ def test_transcricao_atrasada_nao_dispara_o_vigia(app):
 
 def test_acao_presa_tem_tempo_limite(app, monkeypatch):
     monkeypatch.setattr(vivo, "PRAZO_ACAO_S", 0.1)
+    soltar, acabou = threading.Event(), threading.Event()
 
     def presa(nome, args):
-        time.sleep(1.5)
+        soltar.wait(30)
+        acabou.set()
         return "tarde demais"
 
     cliente = Cliente([msg(acao="abrir_pasta"), msg(disse="pronto"), msg(fim=True), ConnectionError("fim")])
     viva, rodar, visto = montar(cliente, Ferramentas(presa))
-    inicio = time.monotonic()
-    rodar()
-    assert time.monotonic() - inicio < 1.4  # nem a ação nem o fim da conversa esperam por ela
-    assert "demorou" in cliente.sessoes[0].respostas[0].response["result"]
+    try:
+        rodar()
+        # nem a ação nem o fim da conversa esperam por ela: ela ainda está presa quando tudo acabou.
+        # Sem medir relógio: prazo + carência já dão 1,1 s, e a máquina ocupada estourava o limite.
+        assert not acabou.is_set()
+        assert "demorou" in cliente.sessoes[0].respostas[0].response["result"]
+    finally:
+        soltar.set()
 
 
 def test_sem_microfone_diz_que_e_o_microfone(app):

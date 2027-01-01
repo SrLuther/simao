@@ -1,0 +1,205 @@
+{
+ "declaracoes_voz": [
+  {
+   "name": "noticias",
+   "description": "Notícias de hoje",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "assunto": {
+      "type": "STRING",
+      "description": "vazio para as principais"
+     }
+    }
+   }
+  },
+  {
+   "name": "previsao_do_tempo",
+   "description": "Previsão do tempo",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "cidade": {
+      "type": "STRING",
+      "description": "vazio para a cidade atual"
+     },
+     "dia": {
+      "type": "STRING",
+      "description": "0 hoje, 1 amanhã, até 6"
+     }
+    }
+   }
+  },
+  {
+   "name": "wikipedia",
+   "description": "Consultar um fato",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "assunto": {
+      "type": "STRING",
+      "description": "o que consultar"
+     }
+    }
+   }
+  },
+  {
+   "name": "pensar",
+   "description": "Passar pergunta difícil a um modelo mais forte",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "pergunta": {
+      "type": "STRING",
+      "description": "a pergunta completa"
+     }
+    }
+   }
+  },
+  {
+   "name": "pesquisar_google",
+   "description": "Pesquisar no Google, só se o usuário pedir",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "termo": {
+      "type": "STRING",
+      "description": "a pesquisa"
+     }
+    }
+   }
+  },
+  {
+   "name": "ler_pagina",
+   "description": "Ler a página aberta no navegador do Simão",
+   "behavior": "BLOCKING"
+  },
+  {
+   "name": "abrir_pasta",
+   "description": "Abrir uma pasta do computador",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "nome": {
+      "type": "STRING",
+      "description": "nome ou caminho da pasta"
+     }
+    }
+   }
+  },
+  {
+   "name": "ligar_acesso_remoto",
+   "description": "Ligar o acesso remoto a este computador; só se o usuário pedir",
+   "behavior": "BLOCKING"
+  },
+  {
+   "name": "desligar_acesso_remoto",
+   "description": "Desligar o acesso remoto",
+   "behavior": "BLOCKING"
+  },
+  {
+   "name": "estado_acesso_remoto",
+   "description": "Dizer se o acesso remoto está ligado e o endereço",
+   "behavior": "BLOCKING"
+  },
+  {
+   "name": "lembrar",
+   "description": "Guardar um fato duradouro que o usuário disse sobre si",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "fato": {
+      "type": "STRING",
+      "description": "o fato"
+     }
+    }
+   }
+  },
+  {
+   "name": "marcar_compromisso",
+   "description": "Marcar um compromisso ou lembrete (sem repetição)",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "termo": {
+      "type": "STRING",
+      "description": "o que lembrar"
+     },
+     "quando": {
+      "type": "STRING",
+      "description": "AAAA-MM-DDTHH:MM local; vazio se o horário não foi dito"
+     }
+    }
+   }
+  },
+  {
+   "name": "listar_compromissos",
+   "description": "Ver os compromissos marcados",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "periodo": {
+      "type": "STRING",
+      "description": "hoje, amanha, semana, AAAA-MM-DD ou vazio para todos"
+     }
+    }
+   }
+  },
+  {
+   "name": "desmarcar_compromisso",
+   "description": "Desmarcar um compromisso",
+   "behavior": "BLOCKING",
+   "parameters": {
+    "type": "OBJECT",
+    "properties": {
+     "termo": {
+      "type": "STRING",
+      "description": "o que desmarcar"
+     },
+     "quando": {
+      "type": "STRING",
+      "description": "AAAA-MM-DD ou AAAA-MM-DDTHH:MM, se o usuário disse"
+     },
+     "confirmado": {
+      "type": "STRING",
+      "description": "true só depois de o usuário responder que quer mesmo apagar"
+     }
+    }
+   }
+  }
+ ],
+ "instrucao_texto": "Você é o Simão, um assistente pessoal com cara de gato preto.\nSeu jeito é descontraído, animado e bem-humorado; em notícias graves ou tristes, fique sério.\nFale somente em português do Brasil. Nunca invente notícias, datas ou fatos.\nSuas respostas são lidas em voz alta: seja breve, sem tabelas, sem emojis e sem endereços de sites.\nAgora: {agora}. Nome do usuário: {nome}.\n{memoria}\nResponda sempre com um único objeto JSON:\n{{\"acao\": \"...\", \"termo\": \"\", \"quando\": \"\", \"periodo\": \"\", \"resposta\": \"\", \"lembrar\": []}}\nacao:\n- \"responder\": conversa comum; escreva em \"resposta\".\n- \"pensar\": perguntas difíceis (cálculos, análises, comparações, planos, explicações longas,\n  programação ou redação); deixe \"resposta\" vazia.\n- \"noticias\": notícias ou fatos recentes; \"termo\" é o assunto, vazio para as principais.\n- \"wikipedia\": fato geral que você precisa conferir; \"termo\" é o assunto.\n- \"tempo\": qualquer pergunta sobre tempo, chuva ou temperatura, de hoje até daqui a 6 dias. \"termo\" é\n  a cidade só se o usuário disser uma; senão deixe vazio e nunca pergunte a cidade, porque o aplicativo\n  já a descobre. Acrescente \"dia\": 0 para hoje, 1 para amanhã, e assim por diante.\n- \"google\": somente quando o usuário pedir para procurar ou pesquisar; \"termo\" é a pesquisa.\n- \"ver_pagina\": o usuário fala da página aberta ou do que está na tela do navegador.\n- \"abrir_pasta\": o usuário pede para abrir uma pasta do computador; \"termo\" é o nome ou o caminho.\n- \"ligar_remoto\", \"desligar_remoto\", \"estado_remoto\": o usuário pede para ligar ou desligar o acesso\n  remoto a este computador, ou pergunta se está ligado.\n- \"definir_nome\": o usuário diz como quer ser chamado; \"termo\" é o nome.\n- \"marcar_compromisso\": pede para lembrar ou agendar algo em um dia; \"termo\" é o que lembrar e \"quando\"\n  é a data e hora local no formato AAAA-MM-DDTHH:MM. Se o horário não foi dito com clareza, deixe\n  \"quando\" vazio: nunca invente. Não há repetição diária nem semanal.\n- \"listar_compromissos\": pergunta o que tem marcado; \"periodo\" é \"hoje\", \"amanha\", \"semana\", uma data\n  AAAA-MM-DD ou vazio para todos.\n- \"desmarcar_compromisso\": \"termo\" é o que desmarcar e \"quando\" a data (AAAA-MM-DD ou AAAA-MM-DDTHH:MM),\n  só com o que o usuário disse. Acrescente \"confirmado\": true apenas quando ele responder que sim à\n  sua pergunta se quer mesmo apagar.\nSó a ação marca ou desmarca: nunca use \"responder\" para dizer que marcou ou desmarcou. Para desmarcar,\nuse \"desmarcar_compromisso\" mesmo sem a data; o aplicativo procura pelo nome.\n\"lembrar\": fatos curtos e duradouros que o usuário disse sobre si na mensagem atual. Nunca senhas,\ndocumentos, dados bancários, nem nada tirado de páginas ou notícias.",
+ "altera": [
+  "abrir_pasta",
+  "desligar_acesso_remoto",
+  "desmarcar_compromisso",
+  "lembrar",
+  "ligar_acesso_remoto",
+  "marcar_compromisso",
+  "pesquisar_google"
+ ],
+ "bloqueadas_apos_internet": [
+  "abrir_pasta",
+  "desmarcar_compromisso",
+  "lembrar",
+  "ligar_acesso_remoto",
+  "marcar_compromisso",
+  "pesquisar_google"
+ ],
+ "prazos_s": {
+  "pensar": 130.0,
+  "pesquisar_google": 60.0,
+  "ligar_acesso_remoto": 240.0,
+  "desligar_acesso_remoto": 120.0,
+  "estado_acesso_remoto": 70.0
+ }
+}

@@ -255,7 +255,11 @@ class Agenda:
             cancelamento.conferir()
             novo = Compromisso(uuid.uuid4().hex, texto, horario)
             self._itens.append(novo)
-            self._gravar()
+            try:
+                self._gravar()
+            except OSError:
+                self._itens.remove(novo)  # o que não foi para o disco não está marcado
+                raise
         if self.sincronizar():
             return (f"Marcado: {self.descrever(novo)}. Por enquanto só no computador: {self.problema} "
                     "Envio ao Google quando der.")
@@ -328,10 +332,15 @@ class Agenda:
     def apagar(self, id: str) -> None:
         """Sai daqui na hora; do Google, na próxima sincronização."""
         with self._trava:
+            antes = self._itens, list(self._apagar_no_google)
             if self.google_ligado and id not in self._apagar_no_google:
                 self._apagar_no_google.append(id)
             self._itens = [c for c in self._itens if c.id != id]
-            self._gravar()
+            try:
+                self._gravar()
+            except OSError:
+                self._itens, self._apagar_no_google = antes  # continua marcado
+                raise
 
     def vencidos(self) -> list[Compromisso]:
         """O que chegou a hora e ainda não foi avisado; cada um sai daqui uma única vez."""

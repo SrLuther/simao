@@ -1,17 +1,22 @@
 """Janela principal."""
+import logging
 import sys
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
+    QCheckBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QPushButton,
     QSplitter,
     QStackedWidget,
@@ -19,22 +24,41 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import anexos, cancelamento, registro
 from ..conversa import Fala
 from ..ia import PROVEDORES
+from ..nucleo import PADRAO
+from ..nucleo.seguranca import Modo
+from ..visual import sons
+from ..visual.estados import ESTADOS, Estados
+from ..visual.pantera import Pantera
+from ..visual.preferencias import Visual
 from .agenda import PainelAgenda
-from .aro import CORES_ARO, Aro
+from .aparencia import DialogoAparencia
 from .configuracoes import DialogoConfiguracoes
+from .desempenho import DialogoDesempenho
 from .historico import Historico
+from .modos import Compacto, Imersivo
+from .motores import DialogoMotores
+from .overlay_config import DialogoOverlay
+from .permissoes import DialogoPermissoes
 from .remoto import AcessoRemoto
+from .tarefas import DialogoTarefas
 from .tema import cores, estilo
 
 _DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira",
          "sábado", "domingo"]
 
 
-TEXTOS_ESTADO = {"ouvindo": "Ouvindo você", "falando": "Falando", "pensando": "Pensando...",
-                 "repouso": 'Em repouso: diga "Simão"', "botao": "Aperte Falar",
-                 "mudo": "Microfone desligado"}
+FALHA = "Ops, algo quebrou enquanto eu respondia, e não sei se o pedido foi concluído. Confira antes de repetir."
+AINDA_PENSANDO = "Ainda estou trabalhando nisso, só mais um pouco."
+LIMITE = ("Passou do meu limite de espera e não tenho a resposta. Pedi o cancelamento, mas a consulta em andamento "
+          "ainda pode estar rodando; aviso aqui quando ela parar.")
+CANCELADO = "O pedido que passou do limite foi cancelado sem concluir."
+ATRASADA = "Sobre o pedido que passou do limite:"
+log = logging.getLogger(__name__)
+
+_OLED_PARADO_S = 120
 
 
 def pasta_recursos() -> Path:
@@ -50,8 +74,12 @@ class JanelaPrincipal(QMainWindow):
     abrir_link = Signal(str)
     configurou = Signal()
     recado = Signal(str)
+    trocou = Signal(str)  # o motor de IA mudou; chega da thread que perguntou
     chegou_previsao = Signal(object)
+    anexou = Signal(object)
+    nao_anexou = Signal(str)
     sincronizou = Signal(str)
+    demora_ms, limite_ms = 60_000, 180_000  # pedido por texto: aviso de demora e desistência
 
     def __init__(self, conversa, config, memoria):
         super().__init__()
@@ -60,7 +88,15 @@ class JanelaPrincipal(QMainWindow):
         self.setWindowIcon(QIcon(str(pasta_recursos() / "gato.ico")))
         self.resize(1400, 820)
 
-        self.aro = Aro(QPixmap(str(pasta_recursos() / "gato.png")))
+        self.visual, self.arquivo_visual = Visual(), None  # quem abre o programa liga o arquivo
+        self.estados = Estados()
+        self.tocador = sons.Tocador()
+        self.autorizacao = self.tarefas = None
+        self.compacto = self.imersivo = None
+        self._rodava, self._parado_desde = "", time.monotonic()
+        self.pantera = Pantera(self.visual)
+        self.pantera.setFixedSize(178, 192)
+        self.microfone = QLabel()
         self.situacao_texto = QLabel()
         self.situacao_texto.setWordWrap(True)
         self.situacao_texto.setFixedWidth(178)
@@ -72,7 +108,7 @@ class JanelaPrincipal(QMainWindow):
         self.hora = QLabel()
         self.hora.setObjectName("hora")
         self.relogio = QLabel()
-        for rotulo in (self.estado, self.provedor, self.relogio):
+        for rotulo in (self.estado, self.provedor, self.relogio, self.microfone):
             rotulo.setObjectName("suave")
             rotulo.setWordWrap(True)
             rotulo.setFixedWidth(178)
@@ -83,7 +119,7 @@ class JanelaPrincipal(QMainWindow):
         lateral.setFixedWidth(210)
         self.topo = QVBoxLayout(lateral)
         self.topo.setContentsMargins(16, 24, 16, 20)
-        for widget in (self.aro, nome, self.situacao_texto, self.estado, self.provedor):
+        for widget in (self.pantera, nome, self.situacao_texto, self.microfone, self.estado, self.provedor):
             self.topo.addWidget(widget, 0, Qt.AlignHCenter)
         self.tempo = QLabel()
         self.tempo.setObjectName("suave")
@@ -106,6 +142,16 @@ class JanelaPrincipal(QMainWindow):
         self.botao_silenciar.clicked.connect(lambda: self.silenciar(not self.mudo))
         self.topo.addWidget(self.botao_silenciar)
         self.topo.addWidget(self.alternar_navegador)
+        self.botao_central = QPushButton("Central")
+        self.botao_central.setMenu(self._menu_central())
+        self.topo.addWidget(self.botao_central)
+        modos = QHBoxLayout()
+        self.botao_compacto, self.botao_imersivo = QPushButton("Compacto"), QPushButton("Imersivo")
+        for botao, acao in ((self.botao_compacto, self.compactar), (self.botao_imersivo, self.imergir)):
+            botao.setStyleSheet("padding: 7px 2px;")  # dois lado a lado na coluna estreita
+            botao.clicked.connect(lambda _=False, a=acao: a())
+            modos.addWidget(botao)
+        self.topo.addLayout(modos)
         self.topo.addWidget(engrenagem)
 
         self.historico = Historico()
@@ -121,6 +167,22 @@ class JanelaPrincipal(QMainWindow):
         for botao in (self.atalho_noticias, self.atalho_resumir, self.atalho_pesquisar):
             atalhos.addWidget(botao)
         atalhos.addStretch(1)
+        escrita = QHBoxLayout()
+        self.anexo = None
+        self.etiqueta_anexo = QPushButton()
+        self.etiqueta_anexo.clicked.connect(lambda _=False: self._tirar_anexo())
+        self.etiqueta_anexo.hide()
+        self.detalhado = QCheckBox("Resposta detalhada")
+        self.detalhado.setToolTip("Texto completo, com código, para ler na tela. A voz não lê tudo.")
+        self.botao_anexar = QPushButton("Anexar")
+        self.botao_anexar.setToolTip("Perguntar sobre um arquivo ou uma imagem")
+        self.botao_anexar.clicked.connect(lambda _=False: self.escolher_anexo())
+        self.botao_imagem = QPushButton("Criar imagem")
+        self.botao_imagem.setToolTip("Gera uma imagem do que está escrito, pela Cloudflare gratuita")
+        self.botao_imagem.clicked.connect(lambda _=False: self._criar_imagem())
+        for widget in (self.etiqueta_anexo, self.detalhado, self.botao_anexar, self.botao_imagem):
+            escrita.addWidget(widget)
+        escrita.addStretch(1)
 
         self.campo = QLineEdit()
         self.campo.setObjectName("campo")
@@ -137,6 +199,7 @@ class JanelaPrincipal(QMainWindow):
         conversa_coluna.setContentsMargins(16, 16, 16, 16)
         conversa_coluna.addWidget(self.historico, 1)
         conversa_coluna.addLayout(atalhos)
+        conversa_coluna.addLayout(escrita)
         conversa_coluna.addLayout(self.linha)
 
         esquerda = QWidget()
@@ -163,18 +226,22 @@ class JanelaPrincipal(QMainWindow):
         self.mudo = False
         self.criar_atalho = None
         self.respondeu.connect(self._mostrar_fala)
+        self.anexou.connect(self._anexar)
+        self.nao_anexou.connect(self._nao_anexou)
         self.recado.connect(self._mostrar_recado)
+        self.trocou.connect(self.trocou_de_provedor)
         self.ocupado = False
         self._pendente = ""
+        self._numero = self._atual = 0
+        self._cancelar = threading.Event()
         timer = QTimer(self)
         timer.timeout.connect(self._tique)
         timer.start(1000)
         self._tique()
-        self._situacao = ""
-        aro = QTimer(self)
-        aro.timeout.connect(self.atualizar_aro)
-        aro.start(100)
-        self.atualizar_aro()
+        visual = QTimer(self)
+        visual.timeout.connect(self.atualizar_visual)
+        visual.start(100)
+        self.atualizar_visual()
 
     def aparecer(self):
         """Alguém abriu o Simão de novo: mostra esta janela."""
@@ -274,6 +341,27 @@ class JanelaPrincipal(QMainWindow):
             relogio.start(intervalo)
         self.sincronizar_agenda()
 
+    def por_autorizacao(self, ponte):
+        self.autorizacao = ponte
+
+    def por_tarefas(self, gerente):
+        self.tarefas, self.janela_tarefas = gerente, None
+        self._rodava = ""
+        gerente.avisar = self.recado.emit  # chega da thread da tarefa
+        self.botao_tarefas = QPushButton("Tarefas")
+        self.botao_tarefas.clicked.connect(self.mostrar_tarefas)
+        self.topo.insertWidget(self.topo.indexOf(self.botao_silenciar), self.botao_tarefas)
+        relogio = QTimer(self)
+        relogio.timeout.connect(lambda: gerente.rodar_rotinas())
+        relogio.start(30_000)
+
+    def mostrar_tarefas(self):
+        if self.janela_tarefas is None:
+            self.janela_tarefas = DialogoTarefas(self.tarefas, self)
+        self.janela_tarefas.atualizar()
+        self.janela_tarefas.show()
+        self.janela_tarefas.raise_()
+
     def sincronizar_agenda(self):
         """Fala com o Google fora da tela; sem Google ligado, não faz nada."""
         if not self.agenda.google_ligado:
@@ -297,6 +385,7 @@ class JanelaPrincipal(QMainWindow):
         for compromisso in self.agenda.vencidos():
             self._lembretes.append(self.agenda.lembrete(compromisso))
             self.historico.acrescentar("Simão", self._lembretes[-1])
+            self.tocar_som("notificacao")
         if not self.voz:
             self._lembretes.clear()
         elif self._lembretes and self._livre_para_falar():
@@ -346,6 +435,7 @@ class JanelaPrincipal(QMainWindow):
 
     def _avisar(self, texto: str):
         self.estado.setText("pronto")
+        self.estados.evento("falha", 4, time.monotonic())
         self.historico.acrescentar("Simão", texto)
 
     def mostrar_painel(self, visivel: bool = True):
@@ -365,34 +455,191 @@ class JanelaPrincipal(QMainWindow):
         self.mostrar_navegador()
         self.navegador.abrir(url)
 
-    def situacao(self) -> str:
-        """O que o Simão está fazendo, para a cor do aro."""
-        if self.viva and self.viva.ativa:
-            if self.mudo and not (self.viva.alto.tocando or self.viva.pensando):
-                return "mudo"
-            return "falando" if self.viva.alto.tocando else "pensando" if self.viva.pensando else "ouvindo"
-        saida = getattr(self.voz, "saida", None)
-        escuta = getattr(self.voz, "escuta", None)
-        if getattr(saida, "falando", False):
-            return "falando"
-        if getattr(escuta, "ouvindo", False):
-            return "ouvindo"
-        if self.ocupado or getattr(escuta, "pensando", False) or getattr(saida, "preparando", False):
-            return "pensando"
-        if self.mudo:
-            return "mudo"
-        return "repouso" if self.config.chamado_ligado else "botao"
+    def _fatos(self) -> dict:
+        """O que o programa está fazendo agora, lido das próprias peças."""
+        saida, escuta = getattr(self.voz, "saida", None), getattr(self.voz, "escuta", None)
+        viva = self.viva if self.viva and self.viva.ativa else None
+        ia = getattr(self.conversa, "ia", None)
+        falando = bool(getattr(saida, "falando", False) or (viva and viva.alto.tocando))
+        pensando = bool(self.ocupado or getattr(escuta, "pensando", False) or getattr(saida, "preparando", False)
+                        or (viva and viva.pensando))
+        sem_permissao = not getattr(escuta, "permitido", lambda: True)()
+        ouvindo = bool(getattr(escuta, "ouvindo", False) or (viva and not (self.mudo or falando or pensando)))
+        return {"ouvindo": ouvindo, "falando": falando, "processando": pensando,
+                "raciocinando": bool(getattr(ia, "raciocinando", 0)),
+                "executando": bool(getattr(self.tarefas, "rodando", "")),
+                "autorizacao": bool(getattr(self.autorizacao, "aguardando", False)),
+                "sem_conexao": bool(getattr(ia, "sem_conexao", False)),
+                "mudo": self.mudo or sem_permissao}
 
-    def atualizar_aro(self):
-        situacao = self.situacao()
-        viva = self.viva and self.viva.ativa
-        fonte = self.viva if viva else getattr(self.voz, "escuta", None)
-        self.aro.definir(situacao, getattr(fonte, "nivel", 0.0))
-        if situacao != self._situacao:
-            self._situacao = situacao
-            self.situacao_texto.setText(TEXTOS_ESTADO[situacao])
-            self.situacao_texto.setStyleSheet(
-                f"font-size: 16px; font-weight: 600; color: {CORES_ARO[situacao]};")
+    def situacao(self) -> str:
+        """O estado que a tela mostra."""
+        self.estados.atualizar(self._fatos())
+        return self.estados.atual(time.monotonic())
+
+    def atualizar_visual(self):
+        self._conferir_tarefa()
+        estado, fatos, agora = self.situacao(), self._fatos(), time.monotonic()
+        viva = self.viva if self.viva and self.viva.ativa else None
+        saida, escuta = getattr(self.voz, "saida", None), getattr(self.voz, "escuta", None)
+        nivel = 0.0
+        if estado == "ouvindo":
+            nivel = getattr(viva or escuta, "nivel", 0.0)
+        elif estado == "falando":
+            nivel = getattr(viva.alto if viva else saida, "nivel", 0.0)
+        if estado == "repouso":
+            chamado = self.config.chamado_ligado
+            texto, cor = 'Em repouso: diga "Simão"' if chamado else "Aperte Falar", "#9299A3"
+        else:
+            texto, cor = ESTADOS[estado].rotulo, self.visual.cores.get(estado) or ESTADOS[estado].cor
+        # o aviso de microfone não depende do estado mostrado: nada o esconde
+        microfone = ("● Microfone aberto" if fatos["ouvindo"] or (viva and not self.mudo)
+                     else "Microfone desativado" if fatos["mudo"] else "")
+        if estado != "repouso":
+            self._parado_desde = agora
+        fraco = 0.45 if self.visual.oled and agora - self._parado_desde > _OLED_PARADO_S else 1.0
+        self._poupar_tela(fraco < 1.0, agora)
+        self.pantera.fraco = fraco
+        self.pantera.definir(estado, nivel)
+        if texto != self.situacao_texto.text():
+            self.situacao_texto.setText(texto)
+            self.situacao_texto.setStyleSheet(f"font-size: 16px; font-weight: 600; color: {cor};")
+        self.microfone.setText(microfone)
+        for vista in (self.compacto, self.imersivo):
+            if vista and vista.isVisible():
+                vista.mostrar_estado(estado, nivel, texto, cor, microfone, fraco)
+        self._som_da_mudanca(estado)
+
+    def _poupar_tela(self, parado: bool, agora: float):
+        """OLED: some o que fica parado aceso e desloca um pouco o rosto."""
+        for widget in (self.hora, self.relogio, self.tempo):
+            widget.setVisible(not parado)
+        passo = int(agora // 60) % 3 - 1 if parado else 0
+        self.pantera.setContentsMargins(0, 0, 0, 0)
+        self.topo.setContentsMargins(16 + 3 * passo, 24 + 3 * passo, 16 - 3 * passo, 20)
+
+    def _som_da_mudanca(self, estado: str):
+        antes, self._estado_antes = getattr(self, "_estado_antes", estado), estado
+        if antes == estado:
+            return
+        nome = {"ouvindo": "escuta_inicio", "autorizacao": "autorizacao", "concluido": "conclusao",
+                "falha": "falha"}.get(estado)
+        if antes == "ouvindo":
+            self.tocar_som("escuta_fim")
+        if nome:
+            self.tocar_som(nome)
+
+    def tocar_som(self, nome: str):
+        if not self.arquivo_visual:
+            return  # sem as escolhas do dono não se faz barulho (e os testes ficam mudos)
+        overlay = getattr(self, "overlay", None)
+        jogando = bool(overlay and overlay.janela.isVisible())
+        self.tocador.tocar(nome, self.visual, ocupado=jogando or bool(self.viva and self.viva.ativa))
+
+    def _conferir_tarefa(self):
+        rodando = getattr(self.tarefas, "rodando", "")
+        antes, self._rodava = self._rodava, rodando
+        if not antes or antes == rodando:
+            return
+        tarefa = next((t for t in self.tarefas.listar() if t.id == antes), None)
+        situacao = getattr(getattr(tarefa, "situacao", None), "value", "")
+        if situacao == "concluida":
+            self.estados.evento("concluido", 2.5, time.monotonic())
+        elif situacao in ("falhou", "parcial"):
+            self.estados.evento("falha", 4, time.monotonic())
+
+    def trocou_de_provedor(self, frase: str):
+        self.estados.evento("trocando", 4, time.monotonic())
+        self._mostrar_recado(frase)
+
+    # modos, central e aparência
+
+    def compactar(self):
+        if self.compacto is None:
+            self.compacto = Compacto(self)
+        self.compacto.posicionar()
+        self.compacto.show()
+        self.hide()
+        self.atualizar_visual()
+
+    def expandir(self):
+        if self.compacto and self.compacto.isVisible():
+            self.compacto.guardar()
+            self._gravar_visual()
+            self.compacto.hide()
+            self.show()
+
+    def ir_para_conversa(self):
+        self.expandir()
+        self.activateWindow()
+        self.campo.setFocus()
+
+    def imergir(self):
+        if self.imersivo is None:
+            self.imersivo = Imersivo(self)
+        self.imersivo.showFullScreen()
+        self.atualizar_visual()
+
+    def sair_do_imersivo(self):
+        if self.imersivo:
+            self.imersivo.hide()
+
+    def falar_agora(self):
+        if self.voz:
+            self._apertou_falar()
+
+    def _menu_central(self) -> QMenu:
+        menu = QMenu(self)
+        for rotulo, acao in (("Motores de IA", self.abrir_motores), ("Permissões e ferramentas", self.abrir_permissoes),
+                             ("Memória", self.abrir_configuracoes), ("Overlay e tradutor", self.abrir_overlay),
+                             ("Aparência e sons", self.abrir_aparencia), ("Desempenho", self.abrir_desempenho)):
+            menu.addAction(rotulo).triggered.connect(lambda _=False, a=acao: a())
+        return menu
+
+    def abrir_motores(self):
+        ia = getattr(self.conversa, "ia", None)
+        if ia:
+            DialogoMotores(ia, self).exec()
+
+    def abrir_permissoes(self):
+        seguranca = getattr(self.conversa, "seguranca", None)
+        if seguranca:
+            DialogoPermissoes(seguranca, PADRAO, self).exec()
+
+    def abrir_overlay(self):
+        if getattr(self, "overlay", None):
+            DialogoOverlay(self.overlay, self).exec()
+
+    def abrir_aparencia(self):
+        arquivo = self.arquivo_visual
+        if arquivo:
+            DialogoAparencia(self.visual, arquivo, self.aplicar_visual, self.tocar_som, self).exec()
+
+    def abrir_desempenho(self):
+        DialogoDesempenho(getattr(self.conversa, "ia", None), self).exec()
+
+    def ligar_visual(self, arquivo: Path):
+        """Carrega as escolhas do dono. Os componentes dividem o mesmo objeto de preferências."""
+        self.arquivo_visual = arquivo
+        lidas = Visual.carregar(arquivo)
+        for nome, valor in vars(lidas).items():
+            setattr(self.visual, nome, valor)
+        self.aplicar_visual()
+        self.estados.evento("inicializando", 1.5, time.monotonic())
+
+    def aplicar_visual(self):
+        self.aplicar_tema()
+        for vista in (self.pantera, *(v.pantera for v in (self.compacto, self.imersivo) if v)):
+            vista.recarregar()
+        if self.compacto:
+            self.compacto.setWindowOpacity(self.visual.opacidade)
+
+    def _gravar_visual(self):
+        if self.arquivo_visual:
+            try:
+                self.visual.salvar(self.arquivo_visual)
+            except OSError as erro:
+                log.warning("não gravei a aparência: %s", registro.resumo(erro))
 
     def _tique(self):
         data, hora = saudacao_relogio(datetime.now()).split(" · ")
@@ -416,7 +663,8 @@ class JanelaPrincipal(QMainWindow):
                            f"máx. {p.maxima}° · mín. {p.minima}°\nchuva {p.chuva}%")
 
     def aplicar_tema(self):
-        self.setStyleSheet(estilo(self.config.tema))
+        self.setStyleSheet(estilo(self.config.tema, self.visual.escala_texto, self.visual.contraste,
+                                  self.visual.oled))
         self.historico.cor_link = cores(self.config.tema)["link"]
 
     def _pesquisar(self):
@@ -428,30 +676,99 @@ class JanelaPrincipal(QMainWindow):
         texto = self.campo.text().strip()
         if texto and not self.ocupado:
             self.campo.clear()
-            self.enviar(texto)
+            self.enviar(texto, self.anexo, self.detalhado.isChecked())
 
-    def enviar(self, texto: str):
+    def _criar_imagem(self):
+        texto = self.campo.text().strip()
+        if texto and not self.ocupado:
+            self.campo.clear()
+            self.enviar(texto, criar_imagem=True)
+
+    def enviar(self, texto: str, anexo=None, detalhado: bool = False, criar_imagem: bool = False):
         if self.ocupado:
             self._pendente = texto  # falado enquanto ele pensava
             return
         self.ocupado = True
         self.botao_enviar.setEnabled(False)
         self.estado.setText("Pensando...")
-        self.historico.acrescentar(self.config.nome_usuario or "Você", texto, do_usuario=True)
-        threading.Thread(target=lambda: self.respondeu.emit(self.conversa.responder(texto)),
+        dito = f"{texto}\n[anexo: {anexo.nome}]" if anexo else texto
+        self.historico.acrescentar(self.config.nome_usuario or "Você", dito, do_usuario=True)
+        extras = {"anexo": anexo, "detalhado": detalhado} if anexo or detalhado else {}
+        if criar_imagem:
+            extras = {"criar_imagem": True}
+        self._numero += 1
+        numero = self._atual = self._numero
+        self._cancelar = threading.Event()
+        threading.Thread(target=self._atender, args=(numero, texto, self._cancelar, self.conversa, extras),
                          daemon=True).start()
+        QTimer.singleShot(self.demora_ms, self, lambda: self._demorou(numero))
+        QTimer.singleShot(self.limite_ms, self, lambda: self._estourou(numero))
 
-    def _mostrar_recado(self, texto: str):
-        self.historico.acrescentar("Simão", texto)
-        if self.voz:
-            self.voz.falar(texto)
+    def _atender(self, numero: int, texto: str, cancelar: threading.Event, conversa, extras=None):
+        """Em outro fio. Aconteça o que acontecer, a tela recebe um desfecho."""
+        cancelamento.usar(cancelar)
+        try:
+            fala = conversa.responder(texto, **(extras or {}))
+            fala.pedido = numero
+        except cancelamento.Cancelada:
+            fala = Fala(CANCELADO, pedido=numero)
+        except BaseException as erro:  # noqa: BLE001 - pedido sem desfecho trava a tela
+            log.error("pedido por texto quebrou: %s", registro.resumo(erro))
+            fala = Fala(FALHA, pedido=numero)
+        self.respondeu.emit(fala)
 
-    def _mostrar_fala(self, fala: Fala):
-        self.historico.acrescentar("Simão", fala.texto, fala.links)
-        if self.voz and not (self.viva and self.viva.ativa):
-            self.voz.falar(fala.texto)
-        if fala.provedor:
-            self.provedor.setText(f"Usando: {PROVEDORES[fala.provedor]['nome']}")
+    def _demorou(self, numero: int):
+        if self.ocupado and numero == self._atual:
+            self.historico.acrescentar("Simão", AINDA_PENSANDO)
+
+    def _estourou(self, numero: int):
+        if self.ocupado and numero == self._atual:
+            log.warning("pedido por texto passou do limite de %d s", self.limite_ms // 1000)
+            self._cancelar.set()
+            self._atual = 0  # o que vier dele é atrasado
+            try:
+                self._mostrar_recado(LIMITE)
+            finally:
+                self._liberar()  # mesmo se o som falhar
+
+    # anexo
+
+    def escolher_anexo(self):
+        seguranca = getattr(self.conversa, "seguranca", None)
+        if seguranca and seguranca.modo("ler_arquivos") == Modo.NEGAR:  # em "perguntar", a escolha do arquivo responde
+            self.historico.acrescentar("Simão", "Ler arquivos está bloqueado em Central, Permissões e ferramentas.")
+            return
+        caminho, _ = QFileDialog.getOpenFileName(self, "Anexar", "", anexos.FILTRO)
+        if caminho:
+            threading.Thread(target=self._ler_anexo, args=(caminho,), daemon=True).start()
+
+    def _ler_anexo(self, caminho: str):
+        """Em outro fio: um arquivo grande não trava a tela."""
+        try:
+            self.anexou.emit(anexos.ler(caminho))
+        except anexos.ErroAnexo as erro:
+            self.nao_anexou.emit(str(erro))
+        except Exception as erro:  # noqa: BLE001 - o motivo vai para o registro sem o conteúdo
+            log.error("anexo não lido: %s", type(erro).__name__)
+            self.nao_anexou.emit("Não consegui ler esse arquivo.")
+
+    def _anexar(self, anexo):
+        self.anexo = anexo
+        nome = anexo.nome if len(anexo.nome) <= 32 else f"{anexo.nome[:20]}…{anexo.nome[-10:]}"
+        self.etiqueta_anexo.setText(f"{nome}  ✕")
+        self.etiqueta_anexo.setToolTip("O conteúdo vai para o motor de IA quando você enviar. Clique para tirar.")
+        self.etiqueta_anexo.show()
+        if anexo.aviso:
+            self.historico.acrescentar("Simão", anexo.aviso)
+
+    def _nao_anexou(self, motivo: str):
+        self.historico.acrescentar("Simão", motivo)
+
+    def _tirar_anexo(self):
+        self.anexo = None
+        self.etiqueta_anexo.hide()
+
+    def _liberar(self):
         self.estado.setText("pronto")
         self.botao_enviar.setEnabled(True)
         self.ocupado = False
@@ -459,9 +776,39 @@ class JanelaPrincipal(QMainWindow):
             texto, self._pendente = self._pendente, ""
             self.enviar(texto)
 
+    def _mostrar_recado(self, texto: str):
+        self.historico.acrescentar("Simão", texto)
+        for vista in (self.compacto, self.imersivo):
+            if vista:
+                vista.recado.setText(texto[:160])
+        if self.voz:
+            self.voz.falar(texto)
+
+    def _mostrar_fala(self, fala: Fala):
+        atrasada = bool(fala.pedido) and fala.pedido != self._atual
+        texto = f"{ATRASADA} {fala.texto}" if atrasada and fala.texto != CANCELADO else fala.texto
+        try:
+            self.historico.acrescentar("Simão", texto, fala.links)
+            if fala.imagem:
+                self.historico.acrescentar_imagem("Simão", fala.imagem)
+            if fala.falha:
+                self.estados.evento("falha", 4, time.monotonic())
+            if fala.provedor:
+                self.provedor.setText(f"Usando: {PROVEDORES[fala.provedor]['nome']}")
+            if self.voz and not (self.viva and self.viva.ativa):
+                self.voz.falar(fala.falado or texto)
+        except Exception as erro:  # noqa: BLE001 - som ou tela com defeito não pode prender o pedido
+            log.error("resposta não entregue por inteiro: %s", registro.resumo(erro))
+        finally:
+            if not atrasada:
+                self._liberar()
+
     def abrir_configuracoes(self):
         vozes = self.voz.saida.nomes() if self.voz else ()
         if DialogoConfiguracoes(self.config, self.memoria, self, vozes=vozes,
-                                atalho=self.criar_atalho, agenda=self.agenda, remoto=self.remoto).exec():
+                                atalho=self.criar_atalho, agenda=self.agenda, remoto=self.remoto,
+                                seguranca=getattr(self.conversa, "seguranca", None),
+                                overlay=getattr(self, "overlay", None),
+                                ia=getattr(self.conversa, "ia", None)).exec():
             self.aplicar_tema()
             self.configurou.emit()
